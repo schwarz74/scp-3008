@@ -246,6 +246,18 @@ func _test_full_gameplay_lifecycle() -> void:
 	_assert(world.is_night(), "Day/Night cycle switched ceiling lights OFF into Night")
 	_assert(AudioManager.get_current_music_scene() == "night_tension", "Dynamic music shifted to 'night_tension'")
 
+	# Test Player Enemy Hit Visual Feedback (directional signal + camera recoil)
+	var dmg_signal_fired := [false]
+	var dmg_has_dir := [false]
+	var dmg_cb := func(_amt: float, _ang: float, has_dir: bool) -> void:
+		dmg_signal_fired[0] = true
+		dmg_has_dir[0] = has_dir
+	GameEvents.player_damaged.connect(dmg_cb)
+	world.player.take_damage(12.0, "Test Staff Hit", false, world.player.global_position + Vector3(2.0, 0.0, 0.0))
+	GameEvents.player_damaged.disconnect(dmg_cb)
+	_assert(dmg_signal_fired[0] and dmg_has_dir[0] and world.player._hit_shake_trauma > 0.5, "Enemy hit emits directional damage indicator & triggers camera trauma")
+	world.player.health = 100.0
+
 	# Test Stage 2 & 3 Exit Breach & Holdout
 	var exit_door := ExitDoorController.new()
 	world.add_child(exit_door)

@@ -49,6 +49,15 @@ var _subtitle_timer: float = 0.0
 var _notif_box: VBoxContainer
 var _controls_hint: Label
 
+var _damage_overlay: ColorRect
+var _damage_mat: ShaderMaterial
+var _damage_flash: float = 0.0
+var _damage_dir_fade: float = 0.0
+var _damage_dir_angle: float = 0.0
+var _low_hp_ratio: float = 0.0
+var _hp_flash_timer: float = 0.0
+var _damage_popup_lbl: Label
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -89,10 +98,27 @@ func _process(delta: float) -> void:
 		if _beacon_fade <= 0.0:
 			_beacon_panel.visible = false
 
+	if _damage_flash > 0.0:
+		_damage_flash = maxf(0.0, _damage_flash - delta * 1.9)
+	if _damage_dir_fade > 0.0:
+		_damage_dir_fade = maxf(0.0, _damage_dir_fade - delta * 1.15)
+	if _damage_mat:
+		_damage_mat.set_shader_parameter("flash_intensity", _damage_flash)
+		_damage_mat.set_shader_parameter("low_hp_intensity", _low_hp_ratio)
+		_damage_mat.set_shader_parameter("dir_intensity", _damage_dir_fade)
+		_damage_mat.set_shader_parameter("dir_angle", _damage_dir_angle)
+
+	if _hp_flash_timer > 0.0:
+		_hp_flash_timer = maxf(0.0, _hp_flash_timer - delta * 3.5)
+		var fill_col := Color(0.88, 0.24, 0.24).lerp(Color(1.0, 0.88, 0.88), _hp_flash_timer)
+		_hp_bar.add_theme_stylebox_override("fill", UITheme.make_bar_style(fill_col))
+
 
 func _connect_events() -> void:
 	GameEvents.player_stats_changed.connect(func(stats: Dictionary) -> void:
-		_hp_bar.value = float(stats.get("health", 100.0))
+		var hp_val := float(stats.get("health", 100.0))
+		_hp_bar.value = hp_val
+		_low_hp_ratio = clampf((38.0 - hp_val) / 38.0, 0.0, 1.0)
 		_hunger_bar.value = float(stats.get("hunger", 100.0))
 		_thirst_bar.value = float(stats.get("thirst", 100.0))
 		_stamina_bar.value = float(stats.get("stamina", 100.0))
@@ -185,6 +211,21 @@ func _connect_events() -> void:
 	GameEvents.notification_requested.connect(_push_notification)
 	GameEvents.keybinds_changed.connect(_refresh_controls_hint)
 
+	GameEvents.player_damaged.connect(func(amount: float, hit_angle: float, has_direction: bool) -> void:
+		_damage_flash = clampf(0.58 + amount / 32.0, 0.65, 1.0)
+		_hp_flash_timer = 1.0
+		if has_direction:
+			_damage_dir_fade = 1.0
+			_damage_dir_angle = hit_angle
+		if _damage_popup_lbl:
+			_damage_popup_lbl.text = "-%d HP" % maxi(1, int(round(amount)))
+			_damage_popup_lbl.modulate = Color(1.0, 0.25, 0.22, 1.0)
+			_damage_popup_lbl.visible = true
+			var tw := create_tween()
+			tw.tween_property(_damage_popup_lbl, "modulate:a", 0.0, 0.9)
+			tw.tween_callback(func() -> void: _damage_popup_lbl.visible = false)
+	)
+
 
 func _refresh_hotbar() -> void:
 	if player_ref == null or player_ref.inventory == null:
@@ -241,6 +282,38 @@ func _push_notification(text: String, category: String) -> void:
 
 
 func _build_ui() -> void:
+	# Full-screen directional damage vignette & low-health crimson heartbeat overlay
+	_damage_overlay = ColorRect.new()
+	_damage_overlay.name = "DamageVignetteOverlay"
+	_damage_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_damage_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_damage_overlay.color = Color(1.0, 1.0, 1.0, 1.0)
+	var dmg_shader := load("res://assets/shaders/damage_vignette.gdshader") as Shader
+	if dmg_shader:
+		_damage_mat = ShaderMaterial.new()
+		_damage_mat.shader = dmg_shader
+		_damage_overlay.material = _damage_mat
+	else:
+		_damage_overlay.color = Color(0.0, 0.0, 0.0, 0.0)
+	add_child(_damage_overlay)
+
+	# Floating damage amount indicator near center-bottom
+	_damage_popup_lbl = Label.new()
+	_damage_popup_lbl.visible = false
+	_damage_popup_lbl.anchor_left = 0.5
+	_damage_popup_lbl.anchor_right = 0.5
+	_damage_popup_lbl.anchor_top = 0.5
+	_damage_popup_lbl.anchor_bottom = 0.5
+	_damage_popup_lbl.offset_left = -80
+	_damage_popup_lbl.offset_right = 80
+	_damage_popup_lbl.offset_top = -68
+	_damage_popup_lbl.offset_bottom = -34
+	_damage_popup_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_damage_popup_lbl.add_theme_font_size_override("font_size", 24)
+	_damage_popup_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	_damage_popup_lbl.add_theme_constant_override("outline_size", 5)
+	add_child(_damage_popup_lbl)
+
 	# Top-Left: Store Clock, Biome, Music Scene
 	var tl := PanelContainer.new()
 	tl.position = Vector2(16, 16)

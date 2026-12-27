@@ -39,6 +39,7 @@ var _patrol_target: Vector3 = Vector3.ZERO
 var _investigate_pos: Vector3 = Vector3.ZERO
 var _target_barricade: BuildableStructure = null
 var _attack_cooldown: float = 0.0
+var _attack_anim_timer: float = 0.0
 var _chant_cooldown: float = 3.0
 var _stun_timer: float = 0.0
 var _bleed_timer: float = 0.0
@@ -74,6 +75,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
 	_chant_cooldown = maxf(0.0, _chant_cooldown - delta)
 	_dazzle_timer = maxf(0.0, _dazzle_timer - delta)
 
@@ -297,8 +299,9 @@ func _check_barricade_obstruction() -> void:
 
 func _perform_player_attack(player: Node3D, dmg_mult: float) -> void:
 	_attack_cooldown = 1.05
+	_attack_anim_timer = 0.42
 	if player.has_method("take_damage"):
-		player.call("take_damage", 16.0 * dmg_mult, "Caught by SCP-3008-2 Staff after closing time")
+		player.call("take_damage", 16.0 * dmg_mult, "Caught by SCP-3008-2 Staff after closing time", false, global_position)
 	if _chant_cooldown <= 0.0:
 		_utter_chant()
 
@@ -353,13 +356,22 @@ func _animate_limbs(delta: float, horiz_speed: float, stunned: bool) -> void:
 
 	_left_leg.rotation.x = sin(_anim_phase) * swing
 	_right_leg.rotation.x = -sin(_anim_phase) * swing
-	if state == State.CHASE or state == State.ATTACK_BARRICADE:
+	if _attack_anim_timer > 0.0:
+		# Visceral overhead strike lunge so the player clearly sees the Staff swing land!
+		var strike_t := 1.0 - (_attack_anim_timer / 0.42)
+		var lunge := sin(strike_t * PI)
+		_left_arm.rotation.x = -1.65 - lunge * 0.95
+		_right_arm.rotation.x = -1.55 - lunge * 1.05
+		_head_mesh.rotation.x = lunge * 0.25
+	elif state == State.CHASE or state == State.ATTACK_BARRICADE:
 		# Uncanny reaching arms stretched slightly forward when hunting!
 		_left_arm.rotation.x = -0.85 + sin(_anim_phase) * 0.35
 		_right_arm.rotation.x = -0.85 - sin(_anim_phase) * 0.35
+		_head_mesh.rotation.x = 0.0
 	else:
 		_left_arm.rotation.x = -sin(_anim_phase) * swing * 0.7
 		_right_arm.rotation.x = sin(_anim_phase) * swing * 0.7
+		_head_mesh.rotation.x = 0.0
 	_head_mesh.rotation.z = sin(_anim_phase * 0.5) * 0.14
 
 

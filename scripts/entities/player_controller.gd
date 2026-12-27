@@ -51,6 +51,9 @@ var _stats_emit_timer: float = 0.0
 var _last_prompt_hash: int = 0
 var _viewmodel_swing: float = 0.0
 var _pitch: float = 0.0
+var _hit_shake_trauma: float = 0.0
+var _hit_kick_pitch: float = 0.0
+var _hit_kick_roll: float = 0.0
 var _structure_ids: Array[String] = []
 
 
@@ -179,6 +182,7 @@ func _physics_process(delta: float) -> void:
 	_update_interaction_ray()
 	_update_build_ghost()
 	_update_viewmodel_anim(delta)
+	_update_camera_hit_feedback(delta)
 
 	_stats_emit_timer += delta
 	if _stats_emit_timer >= 0.15:
@@ -406,15 +410,50 @@ func consume_item(item_id: String) -> bool:
 	return true
 
 
-func take_damage(amount: float, reason: String = "Overwhelmed by SCP-3008-2 Staff", silent: bool = false) -> void:
+func take_damage(amount: float, reason: String = "Overwhelmed by SCP-3008-2 Staff", silent: bool = false, source_pos: Vector3 = Vector3.INF) -> void:
 	var reduction := inventory.get_damage_reduction() if not silent else 0.0
 	var final_dmg := amount * (1.0 - reduction)
 	health = maxf(0.0, health - final_dmg)
 	if not silent:
-		AudioManager.play_sfx("player_hurt", 0.0, randf_range(0.92, 1.08))
+		AudioManager.play_sfx("player_hurt", 1.5, randf_range(0.90, 1.08))
+		_hit_shake_trauma = minf(1.0, _hit_shake_trauma + 0.78)
+		_hit_kick_pitch = clampf(_hit_kick_pitch + 0.095, -0.22, 0.22)
+		_hit_kick_roll = randf_range(-0.11, 0.11)
+
+		var hit_angle := 0.0
+		var has_dir := false
+		if source_pos != Vector3.INF:
+			has_dir = true
+			var to_src := source_pos - global_position
+			var flat_src := Vector2(to_src.x, to_src.z)
+			if flat_src.length() > 0.05:
+				var forward := Vector2(-global_transform.basis.z.x, -global_transform.basis.z.z).normalized()
+				hit_angle = forward.angle_to(flat_src.normalized())
+				# Crisp knockback shove away from the attacking Staff
+				var push := Vector3(-flat_src.normalized().x, 0.0, -flat_src.normalized().y)
+				velocity.x += push.x * 5.6
+				velocity.z += push.z * 5.6
+				if is_on_floor():
+					velocity.y = maxf(velocity.y, 2.2)
+
+		GameEvents.player_damaged.emit(final_dmg, hit_angle, has_dir)
 	_emit_stats()
 	if health <= 0.0:
 		GameManager.trigger_game_over(reason)
+
+
+func _update_camera_hit_feedback(delta: float) -> void:
+	if _camera == null:
+		return
+	_hit_shake_trauma = maxf(0.0, _hit_shake_trauma - delta * 2.4)
+	_hit_kick_pitch = lerpf(_hit_kick_pitch, 0.0, delta * 9.5)
+	_hit_kick_roll = lerpf(_hit_kick_roll, 0.0, delta * 8.5)
+	var shake := _hit_shake_trauma * _hit_shake_trauma
+	var jitter_x := randf_range(-1.0, 1.0) * 0.055 * shake
+	var jitter_y := randf_range(-1.0, 1.0) * 0.045 * shake
+	_camera.rotation.x = _hit_kick_pitch + jitter_y
+	_camera.rotation.z = _hit_kick_roll + jitter_x
+	_camera.position.x = jitter_x * 0.8
 
 
 func rest_recover(hp_gain: float, stam_gain: float) -> void:

@@ -17,6 +17,7 @@ signal lights_toggled(lights_on: bool)
 
 # Player & survival
 signal player_stats_changed(stats: Dictionary)
+signal player_damaged(amount: float, hit_angle: float, has_direction: bool)
 signal inventory_changed()
 signal hotbar_selection_changed(slot_index: int)
 signal equipment_changed()
