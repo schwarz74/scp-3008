@@ -256,8 +256,8 @@ static func _build_ceiling_fixture(parent: Node3D, biome: Dictionary, is_exit: b
 	light.position = Vector3(0.0, -0.22, 0.0)
 	light.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	light.light_color = Color(1.0, 0.42, 0.36) if is_exit else biome["light_color"]
-	light.light_energy = float(biome.get("light_energy", 1.3)) * (1.45 if is_exit else 2.35)
-	light.spot_range = 16.0
+	light.light_energy = float(biome.get("light_energy", 1.3)) * (1.55 if is_exit else 2.85)
+	light.spot_range = 16.5
 	light.spot_attenuation = 1.25
 	light.spot_angle = 74.0
 	light.spot_angle_attenuation = 0.55

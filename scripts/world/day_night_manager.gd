@@ -226,13 +226,13 @@ func _apply_atmosphere(update_fixtures: bool) -> void:
 			env.fog_light_color = Color(0.02, 0.025, 0.04)
 			env.fog_density = 0.040
 		else:
-			# Slightly lower ambient during Day so real-time ceiling shadows read crisply on the floor!
-			env.background_color = Color(0.70, 0.72, 0.75)
-			env.ambient_light_color = Color(0.88, 0.90, 0.92)
-			env.ambient_light_energy = 0.34 * bright
+			# Crisp ambient-to-key lighting ratio so real-time ceiling shadows read cleanly on the floor!
+			env.background_color = Color(0.68, 0.70, 0.74)
+			env.ambient_light_color = Color(0.86, 0.88, 0.92)
+			env.ambient_light_energy = 0.24 * bright
 			env.fog_enabled = true
-			env.fog_light_color = Color(0.74, 0.76, 0.80)
-			env.fog_density = 0.014
+			env.fog_light_color = Color(0.72, 0.74, 0.78)
+			env.fog_density = 0.013
 
 	if update_fixtures:
 		for entry in _fixtures:

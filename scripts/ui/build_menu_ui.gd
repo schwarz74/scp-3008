@@ -72,7 +72,7 @@ func refresh() -> void:
 
 func _create_structure_tile(st_id: String, st: Dictionary, inv: PlayerInventory, affordable: bool, is_current: bool) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(188, 174)
+	btn.custom_minimum_size = Vector2(194, 144)
 	btn.focus_mode = Control.FOCUS_NONE
 
 	var border_col := UITheme.COL_IKEA_YELLOW if is_current else (UITheme.COL_SUCCESS if affordable else Color(0.28, 0.34, 0.44, 0.72))
@@ -97,7 +97,7 @@ func _create_structure_tile(st_id: String, st: Dictionary, inv: PlayerInventory,
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 5)
+	vb.add_theme_constant_override("separation", 3)
 	margin.add_child(vb)
 
 	# Top row: HP tag + Ready/Missing indicator
@@ -120,11 +120,11 @@ func _create_structure_tile(st_id: String, st: Dictionary, inv: PlayerInventory,
 	status_lbl.add_theme_color_override("font_color", UITheme.COL_SUCCESS if affordable else Color(0.86, 0.42, 0.40))
 	top_hb.add_child(status_lbl)
 
-	# Crisp 78x78 Structure Picture
+	# Crisp 54x54 Structure Picture (fits all 11 structures cleanly on one screen with breathing room!)
 	var icon := TextureRect.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.texture = ItemIcons.get_structure_icon(st_id)
-	icon.custom_minimum_size = Vector2(78, 78)
+	icon.custom_minimum_size = Vector2(54, 54)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -195,7 +195,7 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(860, 610)
+	panel.custom_minimum_size = Vector2(880, 646)
 	center.add_child(panel)
 
 	var vb := VBoxContainer.new()

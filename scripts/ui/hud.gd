@@ -659,17 +659,17 @@ func _build_ui() -> void:
 	_build_lbl.add_theme_color_override("font_color", UITheme.COL_IKEA_YELLOW)
 	build_vb.add_child(_build_lbl)
 
-	# Cinematic Subtitles Bar with Speaker Pill
+	# Cinematic Subtitles Bar with Speaker Pill (cleanly clears bottom-left vitals & hotbar)
 	_subtitle_panel = PanelContainer.new()
 	_subtitle_panel.visible = false
 	_subtitle_panel.anchor_left = 0.5
 	_subtitle_panel.anchor_right = 0.5
 	_subtitle_panel.anchor_top = 1.0
 	_subtitle_panel.anchor_bottom = 1.0
-	_subtitle_panel.offset_left = -380
-	_subtitle_panel.offset_right = 380
-	_subtitle_panel.offset_top = -182
-	_subtitle_panel.offset_bottom = -124
+	_subtitle_panel.offset_left = -332
+	_subtitle_panel.offset_right = 332
+	_subtitle_panel.offset_top = -194
+	_subtitle_panel.offset_bottom = -134
 	_subtitle_panel.add_theme_stylebox_override("panel", UITheme.make_glass_panel(Color(0.32, 0.48, 0.72, 0.65), 10, 14, 8))
 	add_child(_subtitle_panel)
 	var sub_hb := HBoxContainer.new()

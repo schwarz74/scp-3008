@@ -108,7 +108,7 @@ func _create_inventory_tile(item_id: String, inv: PlayerInventory) -> Button:
 	var is_equipped := (inv.equipped_armor == item_id or inv.equipped_backpack == item_id or inv.equipped_disguise == item_id)
 
 	var tile := Button.new()
-	tile.custom_minimum_size = Vector2(118, 134)
+	tile.custom_minimum_size = Vector2(120, 138)
 	tile.focus_mode = Control.FOCUS_NONE
 
 	var border_col := UITheme.COL_IKEA_YELLOW if is_sel else (UITheme.COL_SUCCESS if is_equipped else Color(0.24, 0.35, 0.52, 0.78))
@@ -165,7 +165,7 @@ func _create_inventory_tile(item_id: String, inv: PlayerInventory) -> Button:
 	var icon := TextureRect.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.texture = ItemIcons.get_item_icon(item_id)
-	icon.custom_minimum_size = Vector2(62, 62)
+	icon.custom_minimum_size = Vector2(54, 54)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
