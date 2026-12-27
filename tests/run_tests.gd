@@ -127,6 +127,16 @@ func _test_settings_and_keybinds() -> void:
 	SettingsManager.restore_default_keybinds()
 	_assert(SettingsManager.get_binding_display_name("jump") == orig_jump, "Restore Default Keybinds restored jump -> %s" % orig_jump)
 
+	# Verify UI virtual canvas scale stays locked to BASE_UI_RESOLUTION across resolution changes
+	for res_idx in range(SettingsManager.AVAILABLE_RESOLUTIONS.size()):
+		SettingsManager.resolution_index = res_idx
+		SettingsManager.apply_video_settings()
+	var root_win := get_tree().root
+	_assert(root_win.content_scale_size == SettingsManager.BASE_UI_RESOLUTION, "UI content_scale_size stays locked to %s across resolution changes" % str(SettingsManager.BASE_UI_RESOLUTION))
+	_assert(root_win.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS, "UI content_scale_mode uses CANVAS_ITEMS scaling")
+	SettingsManager.resolution_index = 0
+	SettingsManager.apply_video_settings()
+
 
 func _test_procedural_audio_and_music() -> void:
 	print("-- 4. Procedural Audio & Dynamic Music --")

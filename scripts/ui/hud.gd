@@ -51,7 +51,7 @@ var _controls_hint: Label
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = UITheme.build_theme()
 	_build_ui()
@@ -435,21 +435,21 @@ func _build_ui() -> void:
 	bc.anchor_right = 0.5
 	bc.anchor_top = 1.0
 	bc.anchor_bottom = 1.0
-	bc.offset_left = -390
-	bc.offset_right = 390
-	bc.offset_top = -104
+	bc.offset_left = -336
+	bc.offset_right = 336
+	bc.offset_top = -102
 	bc.offset_bottom = -12
 	bc.add_theme_constant_override("separation", 4)
 	add_child(bc)
 
 	var hb_row := HBoxContainer.new()
 	hb_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb_row.add_theme_constant_override("separation", 6)
+	hb_row.add_theme_constant_override("separation", 5)
 	bc.add_child(hb_row)
 
 	for i in range(PlayerInventory.HOTBAR_SIZE):
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(80, 58)
+		card.custom_minimum_size = Vector2(70, 56)
 		var lbl := Label.new()
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -18,7 +18,7 @@ var _intro_chk: CheckBox
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UITheme.build_theme()
 	_build_ui()
 
@@ -35,7 +35,7 @@ func show_menu() -> void:
 func _build_ui() -> void:
 	# Atmospheric dark blue-slate background with yellow IKEA accent stripe
 	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.color = Color(0.035, 0.055, 0.10, 1.0)
 	add_child(bg)
 
@@ -50,7 +50,7 @@ func _build_ui() -> void:
 	add_child(stripe)
 
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
 	var main_hbox := HBoxContainer.new()

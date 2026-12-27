@@ -4,6 +4,10 @@ extends Node
 ## DisplayServer, InputMap, and gameplay subsystems.
 
 const SETTINGS_PATH := "user://settings.cfg"
+## Fixed virtual reference resolution used by Godot's canvas_items stretch mode.
+## Keeping this constant ensures all menus and HUD elements scale proportionally
+## across 720p, 1080p, 1440p, 4K, windowed, borderless, and fullscreen modes.
+const BASE_UI_RESOLUTION := Vector2i(1280, 720)
 
 enum DisplayMode {
 	FULLSCREEN = 0,
@@ -220,39 +224,53 @@ func _set_bus_linear(bus_name: String, linear_val: float) -> void:
 
 
 func apply_video_settings() -> void:
+	var res := AVAILABLE_RESOLUTIONS[clampi(resolution_index, 0, AVAILABLE_RESOLUTIONS.size() - 1)]
+
+	# Always preserve the fixed reference UI canvas resolution so UI scales
+	# smoothly with whatever display mode / resolution is chosen.
+	var root_window := get_tree().root if get_tree() else null
+	if root_window:
+		root_window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		root_window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		root_window.content_scale_size = BASE_UI_RESOLUTION
+		root_window.content_scale_factor = 1.0
+
 	if DisplayServer.get_name() == "headless":
 		GameEvents.settings_changed.emit("video")
 		return
 
-	var res := AVAILABLE_RESOLUTIONS[clampi(resolution_index, 0, AVAILABLE_RESOLUTIONS.size() - 1)]
 	var screen_idx := DisplayServer.window_get_current_screen()
 	var screen_size := DisplayServer.screen_get_size(screen_idx)
 	var screen_pos := DisplayServer.screen_get_position(screen_idx)
+	var usable_rect := DisplayServer.screen_get_usable_rect(screen_idx)
 
 	match display_mode:
 		DisplayMode.FULLSCREEN:
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+			if root_window:
+				root_window.scaling_3d_scale = clampf(float(res.y) / float(maxi(screen_size.y, 1)), 0.5, 1.0)
 		DisplayMode.BORDERLESS_WINDOWED:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
-			var target_size := Vector2i(mini(res.x, screen_size.x), mini(res.y, screen_size.y))
-			DisplayServer.window_set_size(target_size)
-			DisplayServer.window_set_position(screen_pos + (screen_size - target_size) / 2)
+			DisplayServer.window_set_size(screen_size)
+			DisplayServer.window_set_position(screen_pos)
+			if root_window:
+				root_window.scaling_3d_scale = clampf(float(res.y) / float(maxi(screen_size.y, 1)), 0.5, 1.0)
 		DisplayMode.WINDOWED:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
-			var clamped_size := Vector2i(mini(res.x, screen_size.x), mini(res.y, screen_size.y))
+			var max_w := maxi(640, usable_rect.size.x)
+			var max_h := maxi(360, usable_rect.size.y)
+			var clamped_size := Vector2i(mini(res.x, max_w), mini(res.y, max_h))
 			DisplayServer.window_set_size(clamped_size)
-			DisplayServer.window_set_position(screen_pos + (screen_size - clamped_size) / 2)
+			DisplayServer.window_set_position(usable_rect.position + (usable_rect.size - clamped_size) / 2)
+			if root_window:
+				root_window.scaling_3d_scale = 1.0
 
 	DisplayServer.window_set_vsync_mode(
 		DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED
 	)
-
-	var root_vp := get_viewport()
-	if root_vp:
-		root_vp.content_scale_size = res
 
 	GameEvents.settings_changed.emit("video")
 
