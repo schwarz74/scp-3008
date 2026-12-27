@@ -69,9 +69,12 @@ var _holdout_bar: ProgressBar
 
 var _build_banner: PanelContainer
 var _build_lbl: Label
+var _build_strip_row: HBoxContainer
+var _build_strip_tiles: Dictionary = {} # structure_id -> PanelContainer
 
 var _hotbar_cards: Array[PanelContainer] = []
-var _hotbar_labels: Array[Label] = []
+var _hotbar_icons: Array[TextureRect] = []
+var _hotbar_qty_labels: Array[Label] = []
 var _hotbar_dur_bars: Array[ProgressBar] = []
 var _hotbar_active_lbl: Label
 
@@ -231,16 +234,7 @@ func _connect_events() -> void:
 	GameEvents.build_mode_changed.connect(func(active: bool, st_id: String) -> void:
 		_build_banner.visible = active
 		if active:
-			var st := ItemDB.get_structure(st_id)
-			var costs: Array[String] = []
-			for k in st.get("cost", {}):
-				var have := player_ref.inventory.get_count(str(k)) if player_ref else 0
-				costs.append("%s %d/%d" % [str(ItemDB.get_item(str(k)).get("name", k)), have, int(st["cost"][k])])
-			_build_lbl.text = "BUILD MODE: %s  (HP %.0f)\nCost: %s\n[LMB] Place  |  [Scroll] Switch  |  [R] Rotate  |  [RMB/B] Exit" % [
-				str(st.get("name", st_id)),
-				float(st.get("max_hp", 100.0)),
-				", ".join(costs),
-			]
+			_refresh_build_strip(st_id)
 	)
 
 	GameEvents.exit_beacon_ping.connect(func(dist: float, bearing: float, strength: float) -> void:
@@ -330,10 +324,39 @@ func _rebuild_status_pills(badges: Array[Dictionary]) -> void:
 		_status_badges_box.add_child(pill)
 
 
+func _refresh_build_strip(selected_id: String) -> void:
+	var st := ItemDB.get_structure(selected_id)
+	var costs: Array[String] = []
+	for k in st.get("cost", {}):
+		var have := player_ref.inventory.get_count(str(k)) if player_ref else 0
+		costs.append("%s %d/%d" % [str(ItemDB.get_item(str(k)).get("name", k)), have, int(st["cost"][k])])
+	_build_lbl.text = "%s (HP %.0f)  •  Cost: %s  •  [LMB] Place  |  [Scroll] Switch  |  [B] Build Menu  |  [R] Rotate  |  [RMB] Exit" % [
+		str(st.get("name", selected_id)),
+		float(st.get("max_hp", 100.0)),
+		", ".join(costs),
+	]
+	for sid in _build_strip_tiles:
+		var tile: PanelContainer = _build_strip_tiles[sid]
+		var is_sel := (str(sid) == selected_id)
+		var afford := player_ref != null and player_ref.inventory != null and player_ref.inventory.can_build(str(sid))
+		var bcol := UITheme.COL_IKEA_YELLOW if is_sel else (UITheme.COL_SUCCESS if afford else Color(0.22, 0.30, 0.44, 0.65))
+		var bgc := Color(0.14, 0.24, 0.42, 0.96) if is_sel else Color(0.05, 0.08, 0.14, 0.85)
+		var sb := UITheme.make_card_style(bcol, bgc, 7)
+		sb.set_border_width_all(2 if is_sel else 1)
+		sb.content_margin_left = 4
+		sb.content_margin_right = 4
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		tile.add_theme_stylebox_override("panel", sb)
+		tile.modulate = Color.WHITE if (is_sel or afford) else Color(0.62, 0.66, 0.72, 0.75)
+
+
 func _refresh_hotbar() -> void:
 	if player_ref == null or player_ref.inventory == null:
 		return
 	var inv := player_ref.inventory
+	if _build_banner and _build_banner.visible:
+		_refresh_build_strip(player_ref.get_selected_structure_id())
 	var active_name := "Bare Hands"
 	for i in range(PlayerInventory.HOTBAR_SIZE):
 		var item_id := inv.hotbar[i]
@@ -342,21 +365,23 @@ func _refresh_hotbar() -> void:
 		var bg_c := Color(0.11, 0.20, 0.36, 0.96) if is_sel else Color(0.06, 0.095, 0.16, 0.86)
 		var sb := UITheme.make_card_style(border_c, bg_c, 8)
 		sb.set_border_width_all(2 if is_sel else 1)
+		sb.content_margin_left = 5
+		sb.content_margin_right = 5
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
 		_hotbar_cards[i].add_theme_stylebox_override("panel", sb)
 
 		if item_id.is_empty() or not inv.has_item(item_id):
-			_hotbar_labels[i].text = "%d\n—" % (i + 1)
-			_hotbar_labels[i].add_theme_color_override("font_color", Color(0.45, 0.52, 0.64))
+			_hotbar_icons[i].texture = null
+			_hotbar_qty_labels[i].text = ""
 			_hotbar_dur_bars[i].visible = false
 		else:
 			var def := ItemDB.get_item(item_id)
 			if is_sel:
 				active_name = str(def.get("name", item_id))
-			var short_name := str(def.get("name", item_id)).substr(0, 10)
+			_hotbar_icons[i].texture = ItemIcons.get_item_icon(item_id)
 			var qty := inv.get_count(item_id)
-			var qty_str := (" x%d" % qty) if qty > 1 else ""
-			_hotbar_labels[i].text = "%d%s\n%s" % [i + 1, qty_str, short_name]
-			_hotbar_labels[i].add_theme_color_override("font_color", UITheme.COL_IKEA_YELLOW if is_sel else UITheme.COL_TEXT)
+			_hotbar_qty_labels[i].text = ("x%d" % qty) if qty > 1 else ""
 			if int(def.get("durability", -1)) > 0:
 				var dur_ratio := inv.get_tool_durability_ratio(item_id)
 				_hotbar_dur_bars[i].visible = true
@@ -593,24 +618,46 @@ func _build_ui() -> void:
 	_prompt_sub.add_theme_color_override("font_color", UITheme.COL_MUTED)
 	pv.add_child(_prompt_sub)
 
-	# Build Mode Banner
+	# Build Mode Visual Picture Strip Banner
 	_build_banner = PanelContainer.new()
 	_build_banner.visible = false
 	_build_banner.anchor_left = 0.5
 	_build_banner.anchor_right = 0.5
 	_build_banner.anchor_bottom = 1.0
 	_build_banner.anchor_top = 1.0
-	_build_banner.offset_left = -310
-	_build_banner.offset_right = 310
-	_build_banner.offset_top = -236
-	_build_banner.offset_bottom = -148
-	_build_banner.add_theme_stylebox_override("panel", UITheme.make_accent_card_style(UITheme.COL_IKEA_YELLOW))
+	_build_banner.offset_left = -360
+	_build_banner.offset_right = 360
+	_build_banner.offset_top = -238
+	_build_banner.offset_bottom = -132
+	_build_banner.add_theme_stylebox_override("panel", UITheme.make_glass_panel(UITheme.COL_IKEA_YELLOW, 10, 10, 8))
 	add_child(_build_banner)
+	var build_vb := VBoxContainer.new()
+	build_vb.add_theme_constant_override("separation", 6)
+	_build_banner.add_child(build_vb)
+
+	_build_strip_row = HBoxContainer.new()
+	_build_strip_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_build_strip_row.add_theme_constant_override("separation", 5)
+	build_vb.add_child(_build_strip_row)
+
+	for st_id in ItemDB.get_all_structure_ids():
+		var st_tile := PanelContainer.new()
+		st_tile.custom_minimum_size = Vector2(56, 56)
+		var st_ic := TextureRect.new()
+		st_ic.texture = ItemIcons.get_structure_icon(st_id)
+		st_ic.custom_minimum_size = Vector2(46, 46)
+		st_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		st_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		st_tile.add_child(st_ic)
+		_build_strip_row.add_child(st_tile)
+		_build_strip_tiles[st_id] = st_tile
+
 	_build_lbl = Label.new()
 	_build_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_build_lbl.add_theme_font_size_override("font_size", 13)
-	_build_banner.add_child(_build_lbl)
+	_build_lbl.add_theme_font_size_override("font_size", 12)
+	_build_lbl.add_theme_color_override("font_color", UITheme.COL_IKEA_YELLOW)
+	build_vb.add_child(_build_lbl)
 
 	# Cinematic Subtitles Bar with Speaker Pill
 	_subtitle_panel = PanelContainer.new()
@@ -718,18 +765,34 @@ func _build_ui() -> void:
 
 	for i in range(PlayerInventory.HOTBAR_SIZE):
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(70, 60)
+		card.custom_minimum_size = Vector2(68, 66)
 		var slot_vb := VBoxContainer.new()
-		slot_vb.add_theme_constant_override("separation", 2)
+		slot_vb.add_theme_constant_override("separation", 1)
 		card.add_child(slot_vb)
 
-		var lbl := Label.new()
-		lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 11)
-		lbl.text = "%d\n—" % (i + 1)
-		slot_vb.add_child(lbl)
+		var top_r := HBoxContainer.new()
+		slot_vb.add_child(top_r)
+
+		var num_l := Label.new()
+		num_l.text = "%d" % (i + 1)
+		num_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		num_l.add_theme_font_size_override("font_size", 10)
+		num_l.add_theme_color_override("font_color", UITheme.COL_MUTED)
+		top_r.add_child(num_l)
+
+		var qty_l := Label.new()
+		qty_l.text = ""
+		qty_l.add_theme_font_size_override("font_size", 10)
+		qty_l.add_theme_color_override("font_color", UITheme.COL_IKEA_YELLOW)
+		top_r.add_child(qty_l)
+
+		var ic := TextureRect.new()
+		ic.custom_minimum_size = Vector2(38, 38)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		slot_vb.add_child(ic)
 
 		var dur := ProgressBar.new()
 		dur.visible = false
@@ -739,7 +802,8 @@ func _build_ui() -> void:
 
 		hb_row.add_child(card)
 		_hotbar_cards.append(card)
-		_hotbar_labels.append(lbl)
+		_hotbar_icons.append(ic)
+		_hotbar_qty_labels.append(qty_l)
 		_hotbar_dur_bars.append(dur)
 
 	_controls_hint = Label.new()

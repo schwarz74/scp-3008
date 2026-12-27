@@ -136,9 +136,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			inventory.select_hotbar_slot(i - 1)
 			return
 
-	if event.is_action_pressed("build_mode"):
-		set_build_mode(not build_mode_active)
-	elif event.is_action_pressed("rotate_build") and build_mode_active:
+	if event.is_action_pressed("rotate_build") and build_mode_active:
 		build_rotation_y += PI * 0.25
 		AudioManager.play_sfx("ui_click", -6.0)
 	elif event.is_action_pressed("toggle_beacon"):

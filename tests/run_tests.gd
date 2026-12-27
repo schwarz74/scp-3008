@@ -82,6 +82,19 @@ func _test_databases_integrity() -> void:
 				printerr("Biome %s references missing prop %s" % [bid, p["id"]])
 	_assert(all_biomes_valid and BiomeDB.biomes.size() >= 7, "All %d IKEA biomes reference valid props" % BiomeDB.biomes.size())
 
+	var all_icons_valid := true
+	for iid in ItemDB.items:
+		var t := ItemIcons.get_item_icon(str(iid))
+		if t == null or t.get_width() < 64:
+			all_icons_valid = false
+			printerr("Missing item icon: ", iid)
+	for sid in ItemDB.structures:
+		var t := ItemIcons.get_structure_icon(str(sid))
+		if t == null or t.get_width() < 64:
+			all_icons_valid = false
+			printerr("Missing structure icon: ", sid)
+	_assert(all_icons_valid, "All %d item icons and %d structure icons loaded cleanly" % [ItemDB.items.size(), ItemDB.structures.size()])
+
 
 func _test_procedural_world_generation() -> void:
 	print("-- 2. Procedural World Generation (Multiple Sizes) --")

@@ -10,6 +10,7 @@ var _main_menu: MainMenu
 var _settings_menu: SettingsMenu
 var _hud: GameHUD
 var _inv_ui: InventoryCraftingUI
+var _build_menu: BuildMenuUI
 var _pause_menu: PauseMenu
 var _end_screen: EndScreenUI
 
@@ -36,6 +37,9 @@ func _ready() -> void:
 	_inv_ui = InventoryCraftingUI.new()
 	_ui_layer.add_child(_inv_ui)
 
+	_build_menu = BuildMenuUI.new()
+	_ui_layer.add_child(_build_menu)
+
 	_main_menu = MainMenu.new()
 	_main_menu.open_settings_requested.connect(_on_open_settings)
 	_ui_layer.add_child(_main_menu)
@@ -55,6 +59,8 @@ func _ready() -> void:
 		_pause_menu.visible = is_paused and not _settings_menu.visible
 		if is_paused and _inv_ui.visible:
 			_inv_ui.visible = false
+		if is_paused and _build_menu.visible:
+			_build_menu.visible = false
 	)
 
 	show_main_menu()
@@ -63,11 +69,23 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if GameManager.current_state == GameManager.GameState.PLAYING:
 		if event.is_action_pressed("inventory"):
+			if _build_menu.visible:
+				_build_menu.close_menu(false)
 			_inv_ui.toggle_open()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("build_mode"):
+			if _inv_ui.visible:
+				_inv_ui.close_ui()
+			if _build_menu.visible:
+				_build_menu.close_menu(false)
+			else:
+				_build_menu.open_menu()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("pause_menu"):
 			if _inv_ui.visible:
 				_inv_ui.close_ui()
+			elif _build_menu.visible:
+				_build_menu.close_menu(false)
 			else:
 				GameManager.set_paused(true)
 			get_viewport().set_input_as_handled()
@@ -85,6 +103,7 @@ func show_main_menu() -> void:
 	_clear_world()
 	_hud.visible = false
 	_inv_ui.visible = false
+	_build_menu.visible = false
 	_pause_menu.visible = false
 	_end_screen.visible = false
 	_main_menu.show_menu()
@@ -96,6 +115,7 @@ func load_game_world(save_data: Dictionary) -> void:
 	_pause_menu.visible = false
 	_end_screen.visible = false
 	_inv_ui.visible = false
+	_build_menu.visible = false
 
 	_current_world = GameWorld.new()
 	_current_world.name = "GameWorld"
@@ -105,6 +125,7 @@ func load_game_world(save_data: Dictionary) -> void:
 	_hud.bind_world(_current_world)
 	_hud.visible = true
 	_inv_ui.bind_world(_current_world)
+	_build_menu.bind_world(_current_world)
 
 
 func _on_open_settings() -> void:
