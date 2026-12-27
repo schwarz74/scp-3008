@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 		_stepped_inside = true
 		GameEvents.subtitle_requested.emit(
 			"PA System",
-			"Welcome to MÖBEL-3008! Please follow the yellow showroom arrows.",
+			"Welcome to IKEA! Please follow the yellow showroom arrows.",
 			5.5
 		)
 		AudioManager.play_sfx("pa_chime", -4.0)
@@ -189,13 +189,31 @@ func _build_parking_lot_and_facade() -> void:
 	_box(Vector3(0.22, 3.4, 0.22), Vector3(-3.8, 1.7, -15.6), frame_metal)
 	_box(Vector3(0.22, 3.4, 0.22), Vector3(3.8, 1.7, -15.6), frame_metal)
 
-	# Giant glowing storefront logo
+	# Giant iconic IKEA storefront sign (blue billboard + glowing yellow oval + bold blue lettering)
+	var sign_blue := ProceduralTextures.get_colored_material(Color(0.03, 0.24, 0.62), 0.55)
+	_mesh_only(Vector3(11.6, 4.2, 0.10), Vector3(0.0, 7.1, -13.86), sign_blue)
+
+	var oval_mi := MeshInstance3D.new()
+	var oval_mesh := CylinderMesh.new()
+	oval_mesh.top_radius = 1.0
+	oval_mesh.bottom_radius = 1.0
+	oval_mesh.height = 0.08
+	oval_mesh.radial_segments = 48
+	oval_mi.mesh = oval_mesh
+	oval_mi.material_override = ProceduralTextures.get_colored_material(Color(0.99, 0.85, 0.08), 0.35, 0.0, 1.05)
+	oval_mi.position = Vector3(0.0, 7.1, -13.94)
+	oval_mi.rotation.x = PI * 0.5
+	oval_mi.scale = Vector3(5.3, 1.0, 1.82)
+	add_child(oval_mi)
+
 	var store_title := Label3D.new()
-	store_title.text = "MÖBEL-3008"
-	store_title.font_size = 110
-	store_title.pixel_size = 0.014
-	store_title.modulate = Color(1.0, 0.86, 0.08)
-	store_title.position = Vector3(0.0, 7.1, -13.95)
+	store_title.text = "IKEA"
+	store_title.font_size = 188
+	store_title.outline_size = 12
+	store_title.outline_modulate = Color(0.02, 0.18, 0.50)
+	store_title.pixel_size = 0.0155
+	store_title.modulate = Color(0.03, 0.24, 0.62)
+	store_title.position = Vector3(0.0, 7.1, -14.01)
 	store_title.rotation.y = PI
 	add_child(store_title)
 

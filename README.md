@@ -19,7 +19,7 @@ Scavenge mundane home goods across procedurally generated IKEA departments, bala
   - **Food Court & Bistro** (warm Swedish Meatballs, Hot Dogs, Lingonberry Jam, Bottled Water)
   - **Self-Serve Warehouse** (towering steel pallet racks, bulk fasteners, wrapped pallets, warehouse office tool cabinets)
   - **Employee Only Backrooms** (locked behind Tier 2 Crowbar doors — First Aid Kits, Batteries, Power Tool Parts, Staff Lockers)
-- **Scripted Lore Intro**: Fresh worlds begin outside in a normal evening parking lot facing the blue-and-yellow big-box entrance (`MÖBEL-3008`). Walk through the automatic sliding glass doors into the reception showroom — once the outside world leaves your line of sight, the entrance silently vanishes into endless aisles.
+- **Scripted Lore Intro**: Fresh worlds begin outside in a normal evening parking lot facing the blue-and-yellow big-box entrance (`IKEA`). Walk through the automatic sliding glass doors into the reception showroom — once the outside world leaves your line of sight, the entrance silently vanishes into endless aisles.
 - **Persistent Save & Load**: Human-readable versioned JSON saves (`user://saves/*.json`) preserving player stats, inventory, equipment, day/night time, harvested furniture deltas, opened locked doors, fortifications, planter growth, and Exit breach state.
 
 ### Yield vs. Noise vs. Speed Harvesting & 4-Tier Tool Progression
