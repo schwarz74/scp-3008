@@ -80,7 +80,8 @@ func _build_ui() -> void:
 
 	_reload_btn = Button.new()
 	_reload_btn.text = "Load Last Save"
-	_reload_btn.custom_minimum_size = Vector2(180, 42)
+	_reload_btn.custom_minimum_size = Vector2(190, 44)
+	UITheme.apply_primary_button(_reload_btn)
 	_reload_btn.pressed.connect(func() -> void:
 		visible = false
 		var sid := str(GameManager.active_save_data.get("save_id", ""))
@@ -91,7 +92,7 @@ func _build_ui() -> void:
 
 	var menu_btn := Button.new()
 	menu_btn.text = "Return to Main Menu"
-	menu_btn.custom_minimum_size = Vector2(200, 42)
+	menu_btn.custom_minimum_size = Vector2(210, 44)
 	menu_btn.pressed.connect(func() -> void:
 		visible = false
 		GameManager.return_to_main_menu(false)

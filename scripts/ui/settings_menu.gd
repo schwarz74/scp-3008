@@ -168,7 +168,8 @@ func _build_ui() -> void:
 
 	var close_btn := Button.new()
 	close_btn.text = "Save & Close"
-	close_btn.custom_minimum_size = Vector2(150, 38)
+	close_btn.custom_minimum_size = Vector2(160, 40)
+	UITheme.apply_primary_button(close_btn)
 	close_btn.pressed.connect(func() -> void:
 		SettingsManager.save_settings()
 		AudioManager.play_sfx("ui_click", -3.0)

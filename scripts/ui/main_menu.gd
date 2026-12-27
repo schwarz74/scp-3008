@@ -33,69 +33,93 @@ func show_menu() -> void:
 
 
 func _build_ui() -> void:
-	# Atmospheric dark blue-slate background with yellow IKEA accent stripe
+	# Atmospheric animated blueprint & showroom-glow backdrop
 	var bg := ColorRect.new()
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.035, 0.055, 0.10, 1.0)
+	bg.color = Color(0.032, 0.055, 0.105, 1.0)
+	var bg_shader := load("res://assets/shaders/menu_backdrop.gdshader") as Shader
+	if bg_shader:
+		var sm := ShaderMaterial.new()
+		sm.shader = bg_shader
+		bg.material = sm
 	add_child(bg)
 
-	var stripe := ColorRect.new()
-	stripe.anchor_top = 0.0
-	stripe.anchor_bottom = 0.0
-	stripe.anchor_left = 0.0
-	stripe.anchor_right = 1.0
-	stripe.offset_top = 0.0
-	stripe.offset_bottom = 8.0
-	stripe.color = UITheme.COL_IKEA_YELLOW
-	add_child(stripe)
+	# Iconic IKEA-style dual accent header bar at top edge
+	var stripe_blue := ColorRect.new()
+	stripe_blue.anchor_left = 0.0
+	stripe_blue.anchor_right = 1.0
+	stripe_blue.offset_top = 0.0
+	stripe_blue.offset_bottom = 6.0
+	stripe_blue.color = UITheme.COL_IKEA_BLUE
+	add_child(stripe_blue)
+
+	var stripe_yellow := ColorRect.new()
+	stripe_yellow.anchor_left = 0.0
+	stripe_yellow.anchor_right = 1.0
+	stripe_yellow.offset_top = 6.0
+	stripe_yellow.offset_bottom = 11.0
+	stripe_yellow.color = UITheme.COL_IKEA_YELLOW
+	add_child(stripe_yellow)
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
 	var main_hbox := HBoxContainer.new()
-	main_hbox.add_theme_constant_override("separation", 36)
+	main_hbox.add_theme_constant_override("separation", 30)
 	center.add_child(main_hbox)
 
 	# Left column: Branding & Primary Navigation
 	var nav_panel := PanelContainer.new()
-	nav_panel.custom_minimum_size = Vector2(390, 480)
+	nav_panel.custom_minimum_size = Vector2(410, 500)
 	main_hbox.add_child(nav_panel)
 
 	var nav_vb := VBoxContainer.new()
-	nav_vb.add_theme_constant_override("separation", 14)
+	nav_vb.add_theme_constant_override("separation", 13)
 	nav_panel.add_child(nav_vb)
 
+	# Classification dossier pill badge
+	var badge_pill := PanelContainer.new()
+	badge_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	badge_pill.add_theme_stylebox_override("panel", UITheme.make_pill_style(Color(0.0, 0.28, 0.56, 0.85), UITheme.COL_IKEA_YELLOW))
+	nav_vb.add_child(badge_pill)
 	var badge := Label.new()
-	badge.text = "SPECIAL CONTAINMENT PROCEDURES // CLASS: EUCLID"
+	badge.text = "SCP FOUNDATION // OBJECT CLASS: EUCLID"
 	badge.add_theme_font_size_override("font_size", 11)
-	badge.add_theme_color_override("font_color", UITheme.COL_MUTED)
-	nav_vb.add_child(badge)
+	badge.add_theme_color_override("font_color", UITheme.COL_IKEA_YELLOW)
+	badge_pill.add_child(badge)
 
 	var title := Label.new()
 	title.text = "SCP-3008"
-	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_font_size_override("font_size", 50)
 	title.add_theme_color_override("font_color", UITheme.COL_IKEA_YELLOW)
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.55))
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 3)
 	nav_vb.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "A Perfectly Normal, Regular Old Furniture Store"
+	sub.text = "A Perfectly Normal, Regular Old IKEA"
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD
+	sub.add_theme_font_size_override("font_size", 16)
 	sub.add_theme_color_override("font_color", UITheme.COL_TEXT)
 	nav_vb.add_child(sub)
 
+	nav_vb.add_child(UITheme.make_divider())
+
 	var blurb := Label.new()
-	blurb.text = "Scavenge mundane home goods. Balance Yield vs. Noise vs. Speed. Fortify before the ceiling lights click off. Locate, breach, and survive the Sealed Fire Exit."
+	blurb.text = "Scavenge mundane home goods. Balance Yield vs. Noise vs. Speed. Fortify before the ceiling lights snap off. Locate, breach, and survive the Sealed Fire Exit."
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD
 	blurb.add_theme_font_size_override("font_size", 13)
 	blurb.add_theme_color_override("font_color", UITheme.COL_MUTED)
 	nav_vb.add_child(blurb)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 10)
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	nav_vb.add_child(spacer)
 
-	var new_btn := _menu_button("New Game  (Generate Store)")
+	var new_btn := _menu_button("New Game  —  Generate Store")
+	UITheme.apply_primary_button(new_btn)
 	new_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("ui_click", -3.0)
 		_load_game_panel.visible = false
@@ -120,11 +144,26 @@ func _build_ui() -> void:
 	nav_vb.add_child(settings_btn)
 
 	var quit_btn := _menu_button("Quit to Desktop")
+	UITheme.apply_danger_button(quit_btn)
 	quit_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("ui_click", -3.0)
 		get_tree().quit()
 	)
 	nav_vb.add_child(quit_btn)
+
+	# Subtle footer version hint
+	var foot := Label.new()
+	foot.text = "ENDLESS STORE SURVIVAL  •  PRESS F5 IN-GAME TO QUICK SAVE"
+	foot.anchor_left = 0.0
+	foot.anchor_right = 1.0
+	foot.anchor_top = 1.0
+	foot.anchor_bottom = 1.0
+	foot.offset_top = -30
+	foot.offset_bottom = -10
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	foot.add_theme_font_size_override("font_size", 11)
+	foot.add_theme_color_override("font_color", Color(0.50, 0.58, 0.72, 0.72))
+	add_child(foot)
 
 	# Right Column: Context panels (New Game or Load Game)
 	_build_new_game_panel(main_hbox)
@@ -214,7 +253,8 @@ func _build_new_game_panel(parent: Control) -> void:
 
 	var start_btn := Button.new()
 	start_btn.text = "ENTER THE STORE"
-	start_btn.custom_minimum_size = Vector2(0, 46)
+	start_btn.custom_minimum_size = Vector2(0, 48)
+	UITheme.apply_primary_button(start_btn)
 	start_btn.pressed.connect(_on_start_new_game_pressed)
 	vb.add_child(start_btn)
 
@@ -303,6 +343,7 @@ func _refresh_saves_list() -> void:
 		var del_b := Button.new()
 		del_b.text = "Del"
 		del_b.custom_minimum_size = Vector2(54, 36)
+		UITheme.apply_danger_button(del_b)
 		del_b.pressed.connect(func() -> void:
 			AudioManager.play_sfx("ui_click", -4.0)
 			SaveManager.delete_save(sid)
