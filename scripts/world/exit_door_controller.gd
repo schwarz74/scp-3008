@@ -255,18 +255,20 @@ func _build_exit_bay_geometry() -> void:
 	_door_collider.position = Vector3(0.0, 1.8, 0.0)
 	add_child(_door_collider)
 
-	var frame_mat := ProceduralTextures.get_colored_material(Color(0.24, 0.25, 0.28), 0.5, 0.75)
-	var steel_door_mat := ProceduralTextures.get_colored_material(Color(0.36, 0.30, 0.28), 0.62, 0.65)
-	var rust_bar_mat := ProceduralTextures.get_colored_material(Color(0.55, 0.24, 0.12), 0.75, 0.5)
+	var frame_mat := ProceduralTextures.get_metal_material(Color(0.24, 0.26, 0.30), 0.42, 0.78)
+	var steel_door_mat := ProceduralTextures.get_metal_material(Color(0.38, 0.32, 0.30), 0.52, 0.68)
+	var rust_bar_mat := ProceduralTextures.get_metal_material(Color(0.58, 0.26, 0.14), 0.68, 0.55)
 	var exit_sign_mat := ProceduralTextures.get_colored_material(Color(0.95, 0.16, 0.14), 0.2, 0.0, 3.2)
+	var hazard_mat := ProceduralTextures.get_hazard_stripe_material()
 
-	# Heavy steel loading bay frame
+	# Heavy steel loading bay frame + hazard floor apron
 	_add_box(self, Vector3(0.45, 3.8, 0.75), Vector3(-2.35, 1.9, 0.0), frame_mat)
 	_add_box(self, Vector3(0.45, 3.8, 0.75), Vector3(2.35, 1.9, 0.0), frame_mat)
 	_add_box(self, Vector3(5.2, 0.55, 0.75), Vector3(0.0, 3.9, 0.0), frame_mat)
+	_add_box(self, Vector3(5.4, 0.02, 1.6), Vector3(0.0, 0.015, 0.95), hazard_mat)
 
 	# Glowing red EXIT sign box above doors
-	_add_box(self, Vector3(2.4, 0.52, 0.24), Vector3(0.0, 4.45, 0.25), exit_sign_mat)
+	_add_box(self, Vector3(2.5, 0.56, 0.26), Vector3(0.0, 4.45, 0.25), exit_sign_mat)
 	_status_label = Label3D.new()
 	_status_label.text = "FIRE EXIT — SEALED"
 	_status_label.font_size = 34
@@ -275,25 +277,38 @@ func _build_exit_bay_geometry() -> void:
 	_status_label.position = Vector3(0.0, 4.45, 0.42)
 	add_child(_status_label)
 
-	# Hinged left & right heavy steel double doors
+	# Hinged left & right heavy ribbed steel double doors + magnetic lock plates
 	_left_door_wing = Node3D.new()
 	_left_door_wing.position = Vector3(-2.1, 0.0, 0.0)
 	add_child(_left_door_wing)
 	_add_box(_left_door_wing, Vector3(2.05, 3.55, 0.22), Vector3(1.05, 1.78, 0.0), steel_door_mat)
-	_add_box(_left_door_wing, Vector3(1.8, 0.16, 0.30), Vector3(1.05, 1.45, 0.08), rust_bar_mat)
+	_add_box(_left_door_wing, Vector3(1.82, 0.16, 0.30), Vector3(1.05, 1.45, 0.08), rust_bar_mat)
+	_add_box(_left_door_wing, Vector3(1.75, 0.65, 0.26), Vector3(1.05, 2.75, 0.02), frame_mat)
 
 	_right_door_wing = Node3D.new()
 	_right_door_wing.position = Vector3(2.1, 0.0, 0.0)
 	add_child(_right_door_wing)
 	_add_box(_right_door_wing, Vector3(2.05, 3.55, 0.22), Vector3(-1.05, 1.78, 0.0), steel_door_mat)
-	_add_box(_right_door_wing, Vector3(1.8, 0.16, 0.30), Vector3(-1.05, 1.45, 0.08), rust_bar_mat)
+	_add_box(_right_door_wing, Vector3(1.82, 0.16, 0.30), Vector3(-1.05, 1.45, 0.08), rust_bar_mat)
+	_add_box(_right_door_wing, Vector3(1.75, 0.65, 0.26), Vector3(-1.05, 2.75, 0.02), frame_mat)
 
-	# Mounted Angle Grinder cutting rig (shown during Holdout)
+	# Mounted Angle Grinder cutting rig with circular cutting blade disc (shown during Holdout)
 	_saw_rig = Node3D.new()
 	_saw_rig.position = Vector3(0.0, 1.45, 0.35)
 	_saw_rig.visible = false
 	add_child(_saw_rig)
-	_add_box(_saw_rig, Vector3(0.45, 0.26, 0.32), Vector3.ZERO, ProceduralTextures.get_colored_material(Color(0.95, 0.34, 0.12), 0.35, 0.5))
+	_add_box(_saw_rig, Vector3(0.48, 0.24, 0.28), Vector3(0.0, 0.0, 0.05), ProceduralTextures.get_metal_material(Color(0.95, 0.34, 0.12), 0.32, 0.55))
+	var blade_mi := MeshInstance3D.new()
+	var blade_cm := CylinderMesh.new()
+	blade_cm.top_radius = 0.22
+	blade_cm.bottom_radius = 0.22
+	blade_cm.height = 0.03
+	blade_cm.radial_segments = 24
+	blade_mi.mesh = blade_cm
+	blade_mi.material_override = ProceduralTextures.get_metal_material(Color(0.84, 0.88, 0.92), 0.2, 0.9)
+	blade_mi.position = Vector3(0.0, 0.0, -0.14)
+	blade_mi.rotation.z = PI * 0.5
+	_saw_rig.add_child(blade_mi)
 
 	_spark_light = OmniLight3D.new()
 	_spark_light.light_color = Color(1.0, 0.74, 0.22)

@@ -384,52 +384,75 @@ func _build_uncanny_staff_model() -> void:
 	col.position = Vector3(0.0, 1.15, 0.0)
 	add_child(col)
 
-	var skin_mat := ProceduralTextures.get_colored_material(Color(0.88, 0.80, 0.72), 0.78)
+	var skin_mat := ProceduralTextures.get_colored_material(Color(0.88, 0.80, 0.72), 0.72)
 	var shirt_mat := ProceduralTextures.get_staff_shirt_material()
-	var pants_mat := ProceduralTextures.get_colored_material(Color(0.11, 0.14, 0.24), 0.88)
-	var badge_mat := ProceduralTextures.get_colored_material(Color(0.95, 0.95, 0.98), 0.3)
+	var collar_mat := ProceduralTextures.get_fabric_material(Color(0.06, 0.24, 0.60))
+	var pants_mat := ProceduralTextures.get_fabric_material(Color(0.11, 0.14, 0.24))
+	var shoe_mat := ProceduralTextures.get_colored_material(Color(0.08, 0.08, 0.10), 0.38)
+	var badge_mat := ProceduralTextures.get_colored_material(Color(0.95, 0.96, 0.99), 0.25)
 
-	# Disproportionately long torso in iconic yellow-and-blue striped Staff shirt
-	_add_box(self, Vector3(0.56, 0.92, 0.30), Vector3(0.0, 1.48, 0.0), shirt_mat)
-	# Blank nametag rectangle on chest
-	_add_box(self, Vector3(0.14, 0.07, 0.02), Vector3(-0.14, 1.72, -0.16), badge_mat)
+	# Smooth sculpted uncanny torso (tapered capsule + rounded shoulders + polo collar + waist)
+	_add_capsule(self, 0.25, 0.96, Vector3(0.0, 1.50, 0.0), shirt_mat, Vector3(1.16, 1.0, 0.68))
+	_add_cyl(self, 0.22, 0.25, 0.22, Vector3(0.0, 1.06, 0.0), pants_mat, Vector3.ZERO, 16)
+	# Polo collar ring & lanyard + blank white nametag on chest
+	_add_cyl(self, 0.13, 0.16, 0.09, Vector3(0.0, 1.94, 0.0), collar_mat, Vector3.ZERO, 16)
+	_add_box(self, Vector3(0.14, 0.075, 0.025), Vector3(-0.14, 1.72, -0.18), badge_mat)
+	# Neck cylinder
+	_add_cyl(self, 0.075, 0.09, 0.14, Vector3(0.0, 2.02, 0.0), skin_mat, Vector3.ZERO, 14)
 
-	# Faceless pale oval head (slightly elongated & uncanny)
+	# Faceless pale oval head (smooth high-polygon uncanny proportions)
 	_head_mesh = Node3D.new()
-	_head_mesh.position = Vector3(0.0, 2.02, 0.0)
+	_head_mesh.position = Vector3(0.0, 2.06, 0.0)
 	add_child(_head_mesh)
 	var head_mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.18
-	sm.height = 0.44
+	sm.height = 0.45
+	sm.radial_segments = 24
+	sm.rings = 14
 	head_mi.mesh = sm
 	head_mi.material_override = skin_mat
-	head_mi.position = Vector3(0.0, 0.18, 0.0)
+	head_mi.position = Vector3(0.0, 0.19, 0.0)
+	head_mi.scale = Vector3(0.94, 1.08, 0.96)
 	_head_mesh.add_child(head_mi)
 
-	# Unnaturally long lanky arms
+	# Unnaturally long lanky sculpted arms (shoulder cap -> sleeve -> elbow -> forearm -> hand)
 	_left_arm = Node3D.new()
-	_left_arm.position = Vector3(-0.36, 1.88, 0.0)
+	_left_arm.position = Vector3(-0.34, 1.88, 0.0)
 	add_child(_left_arm)
-	_add_box(_left_arm, Vector3(0.13, 0.42, 0.13), Vector3(0.0, -0.20, 0.0), shirt_mat)
-	_add_box(_left_arm, Vector3(0.11, 0.68, 0.11), Vector3(0.0, -0.74, 0.0), skin_mat)
+	_build_staff_arm(_left_arm, shirt_mat, skin_mat)
 
 	_right_arm = Node3D.new()
-	_right_arm.position = Vector3(0.36, 1.88, 0.0)
+	_right_arm.position = Vector3(0.34, 1.88, 0.0)
 	add_child(_right_arm)
-	_add_box(_right_arm, Vector3(0.13, 0.42, 0.13), Vector3(0.0, -0.20, 0.0), shirt_mat)
-	_add_box(_right_arm, Vector3(0.11, 0.68, 0.11), Vector3(0.0, -0.74, 0.0), skin_mat)
+	_build_staff_arm(_right_arm, shirt_mat, skin_mat)
 
-	# Long legs in dark uniform trousers
+	# Long sculpted legs in dark uniform trousers + rounded dress shoes
 	_left_leg = Node3D.new()
-	_left_leg.position = Vector3(-0.16, 1.02, 0.0)
+	_left_leg.position = Vector3(-0.15, 1.02, 0.0)
 	add_child(_left_leg)
-	_add_box(_left_leg, Vector3(0.18, 1.02, 0.18), Vector3(0.0, -0.51, 0.0), pants_mat)
+	_build_staff_leg(_left_leg, pants_mat, shoe_mat)
 
 	_right_leg = Node3D.new()
-	_right_leg.position = Vector3(0.16, 1.02, 0.0)
+	_right_leg.position = Vector3(0.15, 1.02, 0.0)
 	add_child(_right_leg)
-	_add_box(_right_leg, Vector3(0.18, 1.02, 0.18), Vector3(0.0, -0.51, 0.0), pants_mat)
+	_build_staff_leg(_right_leg, pants_mat, shoe_mat)
+
+
+static func _build_staff_arm(parent: Node3D, shirt_mat: Material, skin_mat: Material) -> void:
+	_add_sphere(parent, 0.088, 0.18, Vector3(0.0, -0.02, 0.0), shirt_mat)
+	_add_cyl(parent, 0.075, 0.068, 0.38, Vector3(0.0, -0.21, 0.0), shirt_mat, Vector3.ZERO, 14)
+	_add_sphere(parent, 0.056, 0.11, Vector3(0.0, -0.42, 0.0), skin_mat)
+	_add_cyl(parent, 0.056, 0.044, 0.62, Vector3(0.0, -0.73, 0.0), skin_mat, Vector3.ZERO, 14)
+	# Slightly elongated pale uncanny hand
+	_add_capsule(parent, 0.046, 0.18, Vector3(0.0, -1.08, -0.02), skin_mat, Vector3(0.85, 1.0, 1.1))
+
+
+static func _build_staff_leg(parent: Node3D, pants_mat: Material, shoe_mat: Material) -> void:
+	_add_cyl(parent, 0.105, 0.085, 0.50, Vector3(0.0, -0.25, 0.0), pants_mat, Vector3.ZERO, 14)
+	_add_sphere(parent, 0.082, 0.16, Vector3(0.0, -0.50, 0.0), pants_mat)
+	_add_cyl(parent, 0.082, 0.068, 0.46, Vector3(0.0, -0.73, 0.0), pants_mat, Vector3.ZERO, 14)
+	_add_capsule(parent, 0.065, 0.24, Vector3(0.0, -0.97, -0.05), shoe_mat, Vector3(1.0, 0.68, 1.0), Vector3(PI * 0.5, 0.0, 0.0))
 
 
 static func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> void:
@@ -439,4 +462,46 @@ static func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -
 	mi.mesh = bm
 	mi.material_override = mat
 	mi.position = pos
+	parent.add_child(mi)
+
+
+static func _add_cyl(parent: Node3D, top_r: float, bot_r: float, h: float, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO, segs: int = 14) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = h
+	cm.radial_segments = segs
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+
+
+static func _add_sphere(parent: Node3D, r: float, h: float, pos: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = h
+	sm.radial_segments = 16
+	sm.rings = 10
+	mi.mesh = sm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+
+
+static func _add_capsule(parent: Node3D, r: float, h: float, pos: Vector3, mat: Material, scl: Vector3 = Vector3.ONE, rot: Vector3 = Vector3.ZERO) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = r
+	cm.height = h
+	cm.radial_segments = 16
+	cm.rings = 6
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.scale = scl
+	mi.rotation = rot
 	parent.add_child(mi)

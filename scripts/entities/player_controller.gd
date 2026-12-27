@@ -38,7 +38,7 @@ var _camera: Camera3D
 var _ray: RayCast3D
 var _flashlight: SpotLight3D
 var _viewmodel_root: Node3D
-var _viewmodel_mesh: MeshInstance3D
+var _viewmodel_container: Node3D
 var _build_ghost: MeshInstance3D
 var _build_ghost_mat: StandardMaterial3D
 var _collision_shape: CollisionShape3D
@@ -603,28 +603,116 @@ func _apply_settings() -> void:
 
 
 func _refresh_viewmodel() -> void:
-	if _viewmodel_mesh == null:
+	if _viewmodel_container == null:
 		return
+	for c in _viewmodel_container.get_children():
+		c.queue_free()
+
 	var id := inventory.get_active_item_id()
 	var def := ItemDB.get_item(id)
 	var col: Color = def.get("color", Color(0.8, 0.7, 0.6))
-	var bm := _viewmodel_mesh.mesh as BoxMesh
+	var wood_m := ProceduralTextures.get_wood_material(Color(0.58, 0.39, 0.22))
+	var steel_m := ProceduralTextures.get_metal_material(Color(0.78, 0.82, 0.86), 0.26, 0.85)
+	var dark_m := ProceduralTextures.get_metal_material(Color(0.20, 0.22, 0.26), 0.42, 0.72)
+
 	match id:
 		"bare_hands":
-			bm.size = Vector3(0.11, 0.10, 0.24)
+			# Rounded forearm + hand
+			var skin_m := ProceduralTextures.get_colored_material(Color(0.85, 0.69, 0.58), 0.75)
+			_vm_capsule(0.048, 0.26, Vector3(0.0, -0.02, 0.08), skin_m, Vector3(PI * 0.5, 0.0, 0.0))
+			_vm_box(Vector3(0.095, 0.085, 0.11), Vector3(0.0, 0.0, -0.07), skin_m)
+		"allen_wrench":
+			# Iconic L-shaped silver hex key!
+			_vm_cyl(0.014, 0.014, 0.34, Vector3(0.0, 0.0, -0.08), steel_m, Vector3(PI * 0.5, 0.0, 0.0), 6)
+			_vm_cyl(0.014, 0.014, 0.14, Vector3(-0.06, 0.0, -0.24), steel_m, Vector3(0.0, 0.0, PI * 0.5), 6)
+		"makeshift_hammer":
+			_vm_cyl(0.020, 0.024, 0.44, Vector3(0.0, -0.04, -0.06), wood_m, Vector3(0.35, 0.0, 0.0), 10)
+			_vm_box(Vector3(0.065, 0.065, 0.18), Vector3(0.0, 0.16, -0.15), dark_m)
+			_vm_cyl(0.032, 0.032, 0.06, Vector3(0.0, 0.16, -0.24), steel_m, Vector3(PI * 0.5, 0.0, 0.0), 12)
+		"utility_knife":
+			_vm_box(Vector3(0.038, 0.042, 0.18), Vector3(0.0, -0.02, 0.02), wood_m)
+			_vm_box(Vector3(0.012, 0.052, 0.20), Vector3(0.0, 0.0, -0.16), ProceduralTextures.get_colored_material(Color(0.68, 0.94, 1.0), 0.08, 0.4))
+		"scrap_crowbar":
+			var red_m := ProceduralTextures.get_metal_material(Color(0.84, 0.22, 0.16), 0.38, 0.65)
+			_vm_cyl(0.018, 0.018, 0.56, Vector3(0.0, 0.0, -0.12), red_m, Vector3(PI * 0.44, 0.0, 0.0), 8)
+			_vm_box(Vector3(0.045, 0.022, 0.11), Vector3(0.0, 0.06, -0.40), steel_m)
+		"hacksaw":
+			var blue_m := ProceduralTextures.get_metal_material(Color(0.18, 0.52, 0.84), 0.35, 0.65)
+			_vm_box(Vector3(0.04, 0.12, 0.10), Vector3(0.0, -0.04, 0.06), ProceduralTextures.get_colored_material(Color(0.95, 0.66, 0.16), 0.5))
+			_vm_box(Vector3(0.024, 0.024, 0.44), Vector3(0.0, 0.09, -0.16), blue_m)
+			_vm_box(Vector3(0.010, 0.026, 0.42), Vector3(0.0, -0.02, -0.16), steel_m)
+		"cordless_drill":
+			var grn_m := ProceduralTextures.get_metal_material(Color(0.14, 0.72, 0.42), 0.36, 0.4)
+			_vm_box(Vector3(0.08, 0.11, 0.22), Vector3(0.0, 0.04, -0.06), grn_m)
+			_vm_box(Vector3(0.06, 0.15, 0.07), Vector3(0.0, -0.08, 0.01), grn_m)
+			_vm_box(Vector3(0.09, 0.06, 0.12), Vector3(0.0, -0.17, 0.01), dark_m)
+			_vm_cyl(0.032, 0.022, 0.08, Vector3(0.0, 0.04, -0.20), dark_m, Vector3(PI * 0.5, 0.0, 0.0), 12)
+			_vm_cyl(0.008, 0.008, 0.14, Vector3(0.0, 0.04, -0.29), steel_m, Vector3(PI * 0.5, 0.0, 0.0), 8)
+		"angle_grinder":
+			var org_m := ProceduralTextures.get_metal_material(Color(0.95, 0.34, 0.12), 0.32, 0.5)
+			_vm_cyl(0.046, 0.048, 0.28, Vector3(0.0, 0.0, -0.02), org_m, Vector3(PI * 0.5, 0.0, 0.0), 14)
+			_vm_cyl(0.12, 0.12, 0.015, Vector3(0.0, -0.02, -0.22), steel_m, Vector3(0.0, 0.0, PI * 0.5), 20)
+			_vm_box(Vector3(0.07, 0.12, 0.16), Vector3(0.0, 0.04, -0.21), dark_m)
 		"wood_spear":
-			bm.size = Vector3(0.05, 0.05, 0.85)
-		"angle_grinder", "cordless_drill":
-			bm.size = Vector3(0.14, 0.16, 0.36)
-		"exit_beacon":
-			bm.size = Vector3(0.14, 0.18, 0.09)
+			_vm_cyl(0.018, 0.020, 0.88, Vector3(0.0, -0.02, -0.20), wood_m, Vector3(PI * 0.46, 0.0, 0.0), 10)
+			_vm_cyl(0.002, 0.036, 0.20, Vector3(0.0, 0.05, -0.72), ProceduralTextures.get_colored_material(Color(0.68, 0.94, 1.0), 0.08, 0.45), Vector3(-PI * 0.5, 0.0, 0.0), 6)
 		"cast_iron_pan":
-			bm.size = Vector3(0.24, 0.05, 0.42)
+			_vm_cyl(0.018, 0.020, 0.22, Vector3(0.0, 0.0, 0.02), dark_m, Vector3(PI * 0.5, 0.0, 0.0), 10)
+			_vm_cyl(0.15, 0.13, 0.045, Vector3(0.0, 0.0, -0.20), dark_m, Vector3.ZERO, 20)
+		"stun_baton":
+			var spark_m := ProceduralTextures.get_colored_material(Color(0.24, 0.88, 1.0), 0.15, 0.0, 2.4)
+			_vm_cyl(0.022, 0.024, 0.50, Vector3(0.0, 0.0, -0.14), dark_m, Vector3(PI * 0.45, 0.0, 0.0), 12)
+			_vm_cyl(0.028, 0.028, 0.08, Vector3(0.0, 0.05, -0.39), spark_m, Vector3(PI * 0.45, 0.0, 0.0), 12)
+		"exit_beacon":
+			var screen_m := ProceduralTextures.get_colored_material(Color(0.16, 0.96, 0.58), 0.15, 0.0, 2.2)
+			_vm_box(Vector3(0.14, 0.19, 0.055), Vector3(0.0, 0.0, -0.06), dark_m)
+			_vm_box(Vector3(0.10, 0.09, 0.015), Vector3(0.0, 0.03, -0.03), screen_m)
+			_vm_cyl(0.008, 0.010, 0.16, Vector3(0.05, 0.16, -0.06), steel_m, Vector3.ZERO, 8)
+		"broken_plate":
+			_vm_cyl(0.14, 0.12, 0.022, Vector3(0.0, -0.02, -0.10), ProceduralTextures.get_colored_material(Color(0.95, 0.96, 0.98), 0.22), Vector3(0.25, 0.0, 0.0), 18)
 		_:
-			bm.size = Vector3(0.08, 0.09, 0.45)
+			var m := ProceduralTextures.get_metal_material(col, 0.42, 0.35)
+			_vm_cyl(0.026, 0.028, 0.46, Vector3(0.0, 0.0, -0.12), m, Vector3(PI * 0.46, 0.0, 0.0), 12)
 
-	var emiss := 1.4 if id == "exit_beacon" or id == "stun_baton" else 0.0
-	_viewmodel_mesh.material_override = ProceduralTextures.get_colored_material(col, 0.45, 0.25, emiss)
+
+func _vm_box(sz: Vector3, pos: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_viewmodel_container.add_child(mi)
+
+
+func _vm_cyl(tr: float, br: float, h: float, pos: Vector3, mat: Material, rot: Vector3, segs: int = 12) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = tr
+	cm.bottom_radius = br
+	cm.height = h
+	cm.radial_segments = segs
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_viewmodel_container.add_child(mi)
+
+
+func _vm_capsule(r: float, h: float, pos: Vector3, mat: Material, rot: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = r
+	cm.height = h
+	cm.radial_segments = 14
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_viewmodel_container.add_child(mi)
 
 
 func _update_viewmodel_anim(delta: float) -> void:
@@ -674,11 +762,8 @@ func _build_player_rig() -> void:
 	_viewmodel_root.position = Vector3(0.32, -0.26, -0.48)
 	_camera.add_child(_viewmodel_root)
 
-	_viewmodel_mesh = MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.10, 0.10, 0.25)
-	_viewmodel_mesh.mesh = bm
-	_viewmodel_root.add_child(_viewmodel_mesh)
+	_viewmodel_container = Node3D.new()
+	_viewmodel_root.add_child(_viewmodel_container)
 
 	# Build-mode 3D ghost preview mesh (lives in top-level world space)
 	_build_ghost = MeshInstance3D.new()

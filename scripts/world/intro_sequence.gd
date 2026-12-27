@@ -146,24 +146,29 @@ func _build_parking_lot_and_facade() -> void:
 	for spec in car_specs:
 		_build_parked_car(spec["pos"], spec["col"])
 
-	# Parking lot streetlamps
-	var pole_mat := ProceduralTextures.get_colored_material(Color(0.32, 0.34, 0.38), 0.4, 0.7)
-	var bulb_mat := ProceduralTextures.get_colored_material(Color(1.0, 0.92, 0.72), 0.2, 0.0, 2.8)
+	# Parking lot streetlamps (concrete pedestal, tapered cylindrical pole, curved mast arm & cobra head)
+	var pole_mat := ProceduralTextures.get_metal_material(Color(0.30, 0.33, 0.38), 0.36, 0.78)
+	var ped_mat := ProceduralTextures.get_floor_material("concrete_industrial", Color(0.55, 0.56, 0.58))
+	var bulb_mat := ProceduralTextures.get_colored_material(Color(1.0, 0.92, 0.72), 0.2, 0.0, 3.0)
 	for lx in [-13.5, 13.5]:
-		_mesh_only(Vector3(0.24, 6.2, 0.24), Vector3(lx, 3.1, -22.0), pole_mat)
-		_mesh_only(Vector3(0.9, 0.25, 0.45), Vector3(lx, 6.2, -22.0), bulb_mat)
+		_cyl_only(0.32, 0.36, 0.75, Vector3(lx, 0.375, -22.0), ped_mat, Vector3.ZERO, 12)
+		_cyl_only(0.08, 0.14, 5.7, Vector3(lx, 3.55, -22.0), pole_mat, Vector3.ZERO, 14)
+		var arm_dir: float = -1.0 if lx > 0.0 else 1.0
+		_cyl_only(0.06, 0.07, 1.25, Vector3(lx + arm_dir * 0.52, 6.28, -22.0), pole_mat, Vector3(0.0, 0.0, PI * 0.5), 10)
+		_mesh_only(Vector3(0.92, 0.18, 0.42), Vector3(lx + arm_dir * 1.15, 6.28, -22.0), pole_mat)
+		_mesh_only(Vector3(0.76, 0.08, 0.32), Vector3(lx + arm_dir * 1.15, 6.17, -22.0), bulb_mat)
 		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(lx, 5.8, -22.0)
+		lamp.position = Vector3(lx + arm_dir * 1.15, 5.85, -22.0)
 		lamp.light_color = Color(1.0, 0.90, 0.72)
 		lamp.light_energy = 2.0
 		lamp.omni_range = 18.0
 		add_child(lamp)
 
 	# Giant iconic Swedish blue-and-yellow big-box storefront facade at Z = -13.5
-	# Flush, non-overlapping wall segments around the 6.4m x 3.4m recessed entrance opening!
-	var ikea_blue := ProceduralTextures.get_colored_material(Color(0.05, 0.27, 0.65), 0.65)
-	var ikea_yellow := ProceduralTextures.get_colored_material(Color(0.98, 0.84, 0.10), 0.5, 0.0, 0.8)
-	var frame_metal := ProceduralTextures.get_colored_material(Color(0.18, 0.20, 0.24), 0.35, 0.75)
+	# Ribbed corrugated metal blue cladding + flush non-overlapping vestibule opening!
+	var ikea_blue := ProceduralTextures.get_corrugated_metal_material(Color(0.04, 0.27, 0.66))
+	var ikea_yellow := ProceduralTextures.get_colored_material(Color(0.98, 0.84, 0.10), 0.45, 0.0, 0.8)
+	var frame_metal := ProceduralTextures.get_metal_material(Color(0.18, 0.20, 0.24), 0.32, 0.78)
 	var glass_mat := StandardMaterial3D.new()
 	glass_mat.albedo_color = Color(0.62, 0.82, 0.92, 0.38)
 	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -302,14 +307,63 @@ func _build_sliding_door_leaf(parent: Node3D, glass_mat: Material, frame_mat: Ma
 
 
 func _build_parked_car(pos: Vector3, col: Color) -> void:
-	var body_mat := ProceduralTextures.get_colored_material(col, 0.35, 0.45)
-	var cabin_mat := ProceduralTextures.get_colored_material(Color(0.18, 0.22, 0.28), 0.15, 0.6)
-	var tire_mat := ProceduralTextures.get_colored_material(Color(0.10, 0.10, 0.11), 0.9)
-	_box(Vector3(2.0, 0.72, 4.3), pos + Vector3(0.0, 0.55, 0.0), body_mat)
-	_mesh_only(Vector3(1.75, 0.62, 2.2), pos + Vector3(0.0, 1.20, -0.15), cabin_mat)
-	for lx in [-0.95, 0.95]:
-		for lz in [-1.35, 1.35]:
-			_mesh_only(Vector3(0.28, 0.48, 0.48), pos + Vector3(lx, 0.24, lz), tire_mat)
+	var body_mat := ProceduralTextures.get_metal_material(col, 0.26, 0.52)
+	var bumper_mat := ProceduralTextures.get_colored_material(Color(0.16, 0.17, 0.19), 0.65)
+	var cabin_mat := ProceduralTextures.get_colored_material(Color(0.12, 0.16, 0.22), 0.10, 0.75)
+	var tire_mat := ProceduralTextures.get_colored_material(Color(0.09, 0.09, 0.10), 0.92)
+	var rim_mat := ProceduralTextures.get_metal_material(Color(0.78, 0.82, 0.86), 0.22, 0.88)
+	var headlight_mat := ProceduralTextures.get_colored_material(Color(1.0, 0.96, 0.82), 0.1, 0.0, 1.4)
+	var taillight_mat := ProceduralTextures.get_colored_material(Color(0.92, 0.12, 0.12), 0.15, 0.0, 0.9)
+
+	# Sculpted chassis collider + lower body + tapered hood & roof greenhouse
+	_box(Vector3(1.96, 0.64, 4.35), pos + Vector3(0.0, 0.56, 0.0), body_mat)
+	_mesh_only(Vector3(2.02, 0.22, 4.50), pos + Vector3(0.0, 0.32, 0.0), bumper_mat)
+	# Cabin roof + angled front/rear windshields
+	_mesh_only(Vector3(1.70, 0.56, 1.85), pos + Vector3(0.0, 1.14, -0.18), body_mat)
+	_mesh_only(Vector3(1.74, 0.44, 1.62), pos + Vector3(0.0, 1.14, -0.18), cabin_mat)
+	var f_glass := MeshInstance3D.new()
+	var fg_m := BoxMesh.new()
+	fg_m.size = Vector3(1.62, 0.56, 0.10)
+	f_glass.mesh = fg_m
+	f_glass.material_override = cabin_mat
+	f_glass.position = pos + Vector3(0.0, 1.12, 0.82)
+	f_glass.rotation.x = -0.46
+	add_child(f_glass)
+	var r_glass := MeshInstance3D.new()
+	var rg_m := BoxMesh.new()
+	rg_m.size = Vector3(1.62, 0.56, 0.10)
+	r_glass.mesh = rg_m
+	r_glass.material_override = cabin_mat
+	r_glass.position = pos + Vector3(0.0, 1.12, -1.16)
+	r_glass.rotation.x = 0.46
+	add_child(r_glass)
+	# Side mirrors
+	for sx in [-1.05, 1.05]:
+		_mesh_only(Vector3(0.20, 0.12, 0.14), pos + Vector3(sx, 0.94, 0.58), body_mat)
+	# Headlights, grille & taillights
+	_mesh_only(Vector3(0.95, 0.22, 0.08), pos + Vector3(0.0, 0.56, 2.20), bumper_mat)
+	for hx in [-0.70, 0.70]:
+		_mesh_only(Vector3(0.36, 0.16, 0.08), pos + Vector3(hx, 0.62, 2.18), headlight_mat)
+		_mesh_only(Vector3(0.38, 0.16, 0.08), pos + Vector3(hx, 0.64, -2.18), taillight_mat)
+	# 4 real round cylindrical tires with metallic alloy hubcaps!
+	for lx in [-0.94, 0.94]:
+		for lz in [-1.36, 1.36]:
+			_cyl_only(0.33, 0.33, 0.24, pos + Vector3(lx, 0.33, lz), tire_mat, Vector3(0.0, 0.0, PI * 0.5), 18)
+			_cyl_only(0.18, 0.18, 0.26, pos + Vector3(lx, 0.33, lz), rim_mat, Vector3(0.0, 0.0, PI * 0.5), 14)
+
+
+func _cyl_only(top_r: float, bot_r: float, h: float, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO, segs: int = 16) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = h
+	cm.radial_segments = segs
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	add_child(mi)
 
 
 func _box(size: Vector3, pos: Vector3, mat: Material) -> void:
