@@ -139,15 +139,50 @@ func _build_parking_lot_and_facade() -> void:
 		_mesh_only(Vector3(0.18, 0.02, 5.2), Vector3(x, 0.015, -25.0), line_mat)
 		_mesh_only(Vector3(0.18, 0.02, 5.2), Vector3(x, 0.015, -33.0), line_mat)
 
-	# Parked boxy commuter cars in the parking lot
+	# Parked commuter cars across the parking lot + concrete wheel stops
 	var car_specs := [
+		{"pos": Vector3(-13.8, 0.0, -25.0), "col": Color(0.28, 0.30, 0.34)},
 		{"pos": Vector3(-10.2, 0.0, -25.0), "col": Color(0.68, 0.18, 0.18)},
 		{"pos": Vector3(-6.8, 0.0, -33.0), "col": Color(0.22, 0.36, 0.56)},
+		{"pos": Vector3(-13.8, 0.0, -33.0), "col": Color(0.82, 0.66, 0.22)},
 		{"pos": Vector3(6.8, 0.0, -25.0), "col": Color(0.76, 0.78, 0.80)},
+		{"pos": Vector3(13.8, 0.0, -25.0), "col": Color(0.18, 0.26, 0.42)},
 		{"pos": Vector3(10.2, 0.0, -33.0), "col": Color(0.24, 0.44, 0.32)},
+		{"pos": Vector3(13.8, 0.0, -33.0), "col": Color(0.56, 0.20, 0.28)},
 	]
 	for spec in car_specs:
 		_build_parked_car(spec["pos"], spec["col"])
+
+	# Concrete parking wheel-stops & decorative entrance planters + cart corral
+	var stop_mat := ProceduralTextures.get_floor_material("concrete_industrial", Color(0.66, 0.67, 0.69))
+	for sx in [-13.8, -10.2, -6.8, 6.8, 10.2, 13.8]:
+		_mesh_only(Vector3(1.8, 0.14, 0.22), Vector3(sx, 0.07, -22.6), stop_mat)
+		_mesh_only(Vector3(1.8, 0.14, 0.22), Vector3(sx, 0.07, -30.6), stop_mat)
+
+	# Outdoor shopping cart return shelter on the right side of the lot
+	var corral_metal := ProceduralTextures.get_metal_material(Color(0.14, 0.36, 0.72), 0.35, 0.7)
+	_mesh_only(Vector3(2.8, 0.10, 4.4), Vector3(10.2, 2.15, -25.0), corral_metal)
+	for cx in [8.9, 11.5]:
+		for cz in [-27.0, -23.0]:
+			_cyl_only(0.05, 0.05, 2.15, Vector3(cx, 1.075, cz), corral_metal, Vector3.ZERO, 10)
+		_mesh_only(Vector3(0.08, 0.95, 4.1), Vector3(cx, 0.55, -25.0), corral_metal)
+	# Nested silver carts inside the corral
+	var cart_silver := ProceduralTextures.get_metal_material(Color(0.76, 0.80, 0.84), 0.28, 0.85)
+	for ci in range(3):
+		_mesh_only(Vector3(0.85, 0.55, 1.05), Vector3(10.2, 0.55, -26.2 + float(ci) * 0.68), cart_silver)
+
+	# Decorative stone entrance shrub planters flanking the storefront doors
+	var bush_mat := ProceduralTextures.get_foliage_material(Color(0.18, 0.44, 0.22))
+	for px in [-6.0, 6.0]:
+		_box(Vector3(1.4, 0.65, 1.4), Vector3(px, 0.325, -14.8), stop_mat)
+		var b_sph := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.68
+		sm.height = 1.1
+		b_sph.mesh = sm
+		b_sph.material_override = bush_mat
+		b_sph.position = Vector3(px, 0.98, -14.8)
+		add_child(b_sph)
 
 	# Parking lot streetlamps (concrete pedestal, tapered cylindrical pole, curved mast arm & cobra head)
 	var pole_mat := ProceduralTextures.get_metal_material(Color(0.30, 0.33, 0.38), 0.36, 0.78)
@@ -304,9 +339,26 @@ func _build_parking_lot_and_facade() -> void:
 	pm.size = Vector2(2.0, 2.0)
 	arrow.mesh = pm
 	arrow.material_override = ProceduralTextures.get_arrow_material()
+	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	arrow.position = Vector3(2.2, 0.02, -8.5)
 	arrow.rotation.y = PI
 	add_child(arrow)
+
+	# Lobby Welcome Desk, Yellow IKEA Bag Stack, Store Map Board & Staged Entrance Displays!
+	var desk_wood := ProceduralTextures.get_wood_material(Color(0.86, 0.78, 0.62))
+	_box(Vector3(2.2, 1.05, 0.85), Vector3(-4.2, 0.525, -10.4), ikea_blue)
+	_mesh_only(Vector3(2.3, 0.08, 0.95), Vector3(-4.2, 1.09, -10.4), desk_wood)
+	# Stack of iconic yellow FRAKTA bags & store map kiosk on the right lobby wall
+	_box(Vector3(0.95, 0.82, 0.95), Vector3(4.6, 0.41, -11.2), ikea_yellow)
+	_mesh_only(Vector3(0.12, 2.1, 1.6), Vector3(5.6, 1.75, -9.6), ikea_blue)
+	var map_lbl := Label3D.new()
+	map_lbl.text = "STORE DIRECTORY\n1F SHOWROOMS  →\nBISTRO & WAREHOUSE"
+	map_lbl.font_size = 24
+	map_lbl.pixel_size = 0.0045
+	map_lbl.modulate = Color(1.0, 0.88, 0.14)
+	map_lbl.position = Vector3(5.52, 1.85, -9.6)
+	map_lbl.rotation.y = -PI * 0.5
+	add_child(map_lbl)
 
 
 func _build_sliding_door_leaf(parent: Node3D, glass_mat: Material, frame_mat: Material, stripe_mat: Material) -> void:

@@ -199,6 +199,9 @@ func _test_full_gameplay_lifecycle() -> void:
 	world.day_night._update_shadow_budget()
 	_assert(world.day_night.get_active_shadow_light_count() >= 5, "Real-time shadow-casting ceiling lights active (%d lights)" % world.day_night.get_active_shadow_light_count())
 	_assert(world.player._flashlight.shadow_enabled and world.player._shadow_body != null, "Player flashlight shadows and player shadow-casting body active")
+	var spawn_chunk: Node3D = world._loaded_chunks.get(world.world_gen.spawn_cell, null)
+	var decor_node: Node = spawn_chunk.get_node_or_null("RetailDecor") if spawn_chunk else null
+	_assert(decor_node != null and decor_node.get_child_count() >= 4, "Store rooms populated with rich non-interactable retail decor (%d decor nodes in spawn)" % (decor_node.get_child_count() if decor_node else 0))
 
 	# Test Harvesting Yield vs. Noise vs. Speed
 	var inv := world.player.inventory

@@ -78,8 +78,9 @@ static func build_cell_node(cell_data: Dictionary, world_pos: Vector3, world_ref
 				if not nb_cell.is_empty() and str(nb_cell["biome"]) != biome_id:
 					_build_wall_segment(root, d, cs, ch, wall_mat, true)
 
-	# 7. Populate Furniture & Loot Props (respecting saved harvested deltas!)
+	# 7. Populate Harvestable Furniture & Loot Props (respecting saved harvested deltas!)
 	var harvested_deltas: Dictionary = world_deltas.get("harvested_props", {})
+	var occupied_pts: Array[Vector3] = []
 	for prop_entry in cell_data.get("props", []):
 		var uid: String = str(prop_entry["uid"])
 		var saved_hp := -1.0
@@ -87,9 +88,15 @@ static func build_cell_node(cell_data: Dictionary, world_pos: Vector3, world_ref
 			saved_hp = float(harvested_deltas[uid])
 			if saved_hp <= 0.0:
 				continue
+		occupied_pts.append(prop_entry["local_pos"])
 		var prop_node := _build_harvestable_prop(prop_entry, world_ref, saved_hp)
 		if prop_node:
 			root.add_child(prop_node)
+
+	# 7B. Rich Non-Interactable Retail Decor, Showroom Vignettes, Wall Art, Rugs & Clutter!
+	# Makes every department feel authentically packed like a real IKEA megastore
+	# while preserving wide navigable center aisles for player and Staff movement.
+	_build_biome_decor(root, cell_data, biome_id, cs, ch, occupied_pts)
 
 	# 8. If this is the deep Warehouse Exit cell, mount the Sealed Fire Exit Loading Bay!
 	if bool(cell_data.get("is_exit", false)):
@@ -738,3 +745,467 @@ static func _add_sphere(parent: Node3D, r: float, h: float, pos: Vector3, mat: M
 	mi.scale = scl
 	parent.add_child(mi)
 	return mi
+
+
+# =============================================================================
+# RICH BIOME-SPECIFIC NON-INTERACTABLE RETAIL DECOR & SHOWROOM SET-DRESSING
+# =============================================================================
+const IKEA_PRICE_TAGS: Array[String] = [
+	"BILLY\n$59",
+	"KALLAX\n$79",
+	"POÄNG\n$129",
+	"MALM\n$249",
+	"KLIPPAN\n$349",
+	"LACK\n$19",
+	"HEMNES\n$299",
+	"BLÅHAJ\n$29",
+	"ALEX\n$89",
+	"EKEDALEN\n$199",
+]
+
+
+static func _build_biome_decor(root: Node3D, cell_data: Dictionary, biome_id: String, cs: float, ch: float, occupied_pts: Array[Vector3]) -> void:
+	var coord: Vector2i = cell_data["coord"]
+	var is_exit: bool = bool(cell_data.get("is_exit", false))
+	var walls: Array = cell_data["walls"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (coord.x * 73856093) ^ (coord.y * 19349663) ^ biome_id.hash()
+
+	var decor_root := Node3D.new()
+	decor_root.name = "RetailDecor"
+	root.add_child(decor_root)
+
+	# 1. Floor-level woven rugs or safety floor zones (zero collision!)
+	match biome_id:
+		"showroom_living", "showroom_bedroom":
+			var rug_palettes := [
+				[Color(0.84, 0.80, 0.72), Color(0.24, 0.36, 0.54)],
+				[Color(0.76, 0.72, 0.68), Color(0.78, 0.42, 0.28)],
+				[Color(0.86, 0.84, 0.80), Color(0.22, 0.44, 0.34)],
+				[Color(0.32, 0.38, 0.46), Color(0.92, 0.82, 0.32)],
+			]
+			var rpal: Array = rug_palettes[rng.randi() % rug_palettes.size()]
+			var rug_mat := ProceduralTextures.get_rug_material(rpal[0], rpal[1])
+			var rug_pos := Vector3(rng.randf_range(-2.2, 2.2), 0.012, rng.randf_range(-2.2, 2.2))
+			var rug_mi := _add_mesh_box(decor_root, Vector3(rng.randf_range(3.2, 4.4), 0.016, rng.randf_range(2.4, 3.4)), rug_pos, rug_mat)
+			rug_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"lighting_decor":
+			var rug_mat := ProceduralTextures.get_rug_material(Color(0.26, 0.28, 0.32), Color(0.90, 0.78, 0.24))
+			var rug_mi := _add_mesh_box(decor_root, Vector3(3.6, 0.016, 3.6), Vector3(rng.randf_range(-1.4, 1.4), 0.012, rng.randf_range(-1.4, 1.4)), rug_mat)
+			rug_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"self_serve_warehouse":
+			# Overhead industrial steel roof truss beams + yellow safety aisle stripe!
+			var steel_truss := ProceduralTextures.get_metal_material(Color(0.30, 0.32, 0.36), 0.55, 0.65)
+			_add_mesh_box(decor_root, Vector3(cs, 0.22, 0.20), Vector3(0.0, ch - 0.14, -cs * 0.25), steel_truss)
+			_add_mesh_box(decor_root, Vector3(cs, 0.22, 0.20), Vector3(0.0, ch - 0.14, cs * 0.25), steel_truss)
+			var stripe_m := ProceduralTextures.get_colored_material(Color(0.94, 0.78, 0.10), 0.7)
+			for sz_lane in [-2.0, 2.0]:
+				var line := _add_mesh_box(decor_root, Vector3(cs - 1.2, 0.012, 0.12), Vector3(0.0, 0.008, sz_lane), stripe_m)
+				line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 2. Wall-Mounted Showroom Art, Floating Shelves, Price Tags & Retail Signage on EVERY solid wall!
+	for d in range(4):
+		if not bool(walls[d]):
+			continue
+		if is_exit and d == WorldGenerator.DIR_N:
+			continue
+		_dress_solid_wall(decor_root, d, cs, biome_id, rng)
+
+	# 3. Ambient Furniture Vignettes & Clutter Pockets (strictly avoiding center corridors & harvestable props!)
+	if is_exit:
+		# Place caution cones & yellow bollards flanking the Sealed Fire Exit bay
+		_decor_cone(decor_root, Vector3(-3.1, 0.0, -4.6))
+		_decor_cone(decor_root, Vector3(3.1, 0.0, -4.6))
+		return
+
+	var decor_candidates: Array[Vector3] = [
+		Vector3(-2.3, 0.0, -2.3),
+		Vector3(2.3, 0.0, -2.3),
+		Vector3(-2.3, 0.0, 2.3),
+		Vector3(2.3, 0.0, 2.3),
+		Vector3(-4.6, 0.0, -2.4),
+		Vector3(-4.6, 0.0, 2.4),
+		Vector3(4.6, 0.0, -2.4),
+		Vector3(4.6, 0.0, 2.4),
+		Vector3(-2.4, 0.0, -4.6),
+		Vector3(2.4, 0.0, -4.6),
+		Vector3(-2.4, 0.0, 4.6),
+		Vector3(2.4, 0.0, 4.6),
+	]
+	var placed_decor := 0
+	var target_decor := 7
+	for cand in decor_candidates:
+		if placed_decor >= target_decor:
+			break
+		var pt := cand + Vector3(rng.randf_range(-0.28, 0.28), 0.0, rng.randf_range(-0.28, 0.28))
+		# Keep open doorway approaches cleanly unobstructed
+		if not bool(walls[WorldGenerator.DIR_N]) and pt.z < -3.8 and absf(pt.x) < 2.1:
+			continue
+		if not bool(walls[WorldGenerator.DIR_S]) and pt.z > 3.8 and absf(pt.x) < 2.1:
+			continue
+		if not bool(walls[WorldGenerator.DIR_W]) and pt.x < -3.8 and absf(pt.z) < 2.1:
+			continue
+		if not bool(walls[WorldGenerator.DIR_E]) and pt.x > 3.8 and absf(pt.z) < 2.1:
+			continue
+		var too_close := false
+		for occ in occupied_pts:
+			if pt.distance_to(occ) < 1.48:
+				too_close = true
+				break
+		if too_close:
+			continue
+		occupied_pts.append(pt)
+		placed_decor += 1
+		var yaw := float(rng.randi() % 8) * (PI * 0.25)
+		_spawn_biome_clutter_piece(decor_root, biome_id, pt, yaw, placed_decor, rng)
+
+	# 4. Hanging Decorative Pendant Lamps in Lighting & Food Court departments!
+	if biome_id == "lighting_decor" or biome_id == "food_court":
+		var cord_m := ProceduralTextures.get_metal_material(Color(0.18, 0.20, 0.22), 0.4, 0.6)
+		var shade_m := ProceduralTextures.get_colored_material(Color(0.96, 0.92, 0.80) if biome_id == "lighting_decor" else Color(0.84, 0.24, 0.18), 0.35, 0.1, 0.45)
+		var bulb_m := ProceduralTextures.get_colored_material(Color(1.0, 0.90, 0.58), 0.1, 0.0, 2.2)
+		for p_off in [Vector2(-2.6, -2.6), Vector2(2.6, 2.6)]:
+			var drop := rng.randf_range(1.1, 1.65)
+			_add_cyl(decor_root, 0.012, 0.012, drop, Vector3(p_off.x, ch - drop * 0.5, p_off.y), cord_m, Vector3.ZERO, 8)
+			_add_cyl(decor_root, 0.08, 0.28, 0.24, Vector3(p_off.x, ch - drop, p_off.y), shade_m, Vector3.ZERO, 16)
+			_add_sphere(decor_root, 0.075, 0.14, Vector3(p_off.x, ch - drop - 0.10, p_off.y), bulb_m)
+
+
+static func _dress_solid_wall(parent: Node3D, dir: int, cs: float, biome_id: String, rng: RandomNumberGenerator) -> void:
+	var wh := Node3D.new()
+	var inset := cs * 0.5 - WALL_THICKNESS * 0.5 - 0.04
+	match dir:
+		WorldGenerator.DIR_N:
+			wh.position = Vector3(0.0, 0.0, -inset)
+		WorldGenerator.DIR_S:
+			wh.position = Vector3(0.0, 0.0, inset)
+			wh.rotation.y = PI
+		WorldGenerator.DIR_W:
+			wh.position = Vector3(-inset, 0.0, 0.0)
+			wh.rotation.y = PI * 0.5
+		WorldGenerator.DIR_E:
+			wh.position = Vector3(inset, 0.0, 0.0)
+			wh.rotation.y = -PI * 0.5
+	parent.add_child(wh)
+
+	var frame_wood := ProceduralTextures.get_wood_material(Color(0.22, 0.18, 0.16))
+	var shelf_wood := ProceduralTextures.get_wood_material(Color(0.84, 0.74, 0.56))
+	var tag_yellow := ProceduralTextures.get_colored_material(Color(0.99, 0.85, 0.10), 0.45)
+	var tag_blue := ProceduralTextures.get_colored_material(Color(0.04, 0.28, 0.66), 0.5)
+
+	if biome_id == "self_serve_warehouse":
+		# Warehouse aisle bay plaque + red fire extinguisher box
+		_add_mesh_box(wh, Vector3(1.6, 0.72, 0.05), Vector3(0.0, 2.85, 0.03), tag_yellow)
+		var bay_lbl := Label3D.new()
+		bay_lbl.text = "BAY %02d  •  BIN %02d" % [rng.randi_range(1, 48), rng.randi_range(1, 24)]
+		bay_lbl.font_size = 24
+		bay_lbl.pixel_size = 0.005
+		bay_lbl.modulate = Color(0.06, 0.10, 0.18)
+		bay_lbl.position = Vector3(0.0, 2.85, 0.065)
+		wh.add_child(bay_lbl)
+		if rng.randf() < 0.45:
+			# Mounted red fire extinguisher on wall
+			_add_cyl(wh, 0.09, 0.09, 0.52, Vector3(3.4, 1.35, 0.14), ProceduralTextures.get_metal_material(Color(0.84, 0.12, 0.12), 0.3, 0.5), Vector3.ZERO, 12)
+			_add_cyl(wh, 0.03, 0.04, 0.10, Vector3(3.4, 1.65, 0.14), ProceduralTextures.get_metal_material(Color(0.16, 0.18, 0.20), 0.4, 0.8), Vector3.ZERO, 8)
+		return
+
+	if biome_id == "food_court":
+		# Bright IKEA Bistro Menu Board!
+		_add_mesh_box(wh, Vector3(2.8, 1.3, 0.06), Vector3(0.0, 2.35, 0.04), tag_blue)
+		_add_mesh_box(wh, Vector3(2.86, 0.08, 0.08), Vector3(0.0, 3.00, 0.04), tag_yellow)
+		var menu_lbl := Label3D.new()
+		menu_lbl.text = "SWEDISH BISTRO\nMEATBALLS $6.99  •  HOT DOG $1.50\nLINGONBERRY DRINK $1.00"
+		menu_lbl.font_size = 22
+		menu_lbl.pixel_size = 0.0046
+		menu_lbl.modulate = Color(1.0, 0.90, 0.18)
+		menu_lbl.position = Vector3(0.0, 2.35, 0.08)
+		wh.add_child(menu_lbl)
+		return
+
+	if biome_id == "employee_only":
+		# Cork staff notice board with pinned shift memos
+		_add_mesh_box(wh, Vector3(1.8, 1.15, 0.06), Vector3(0.0, 1.95, 0.04), ProceduralTextures.get_wood_material(Color(0.68, 0.52, 0.32)))
+		for mx in [-0.52, 0.02, 0.48]:
+			_add_mesh_box(wh, Vector3(0.32, 0.40, 0.02), Vector3(mx, 2.0 + rng.randf_range(-0.15, 0.15), 0.08), ProceduralTextures.get_colored_material(Color(0.95, 0.94, 0.86), 0.8))
+		return
+
+	# Showrooms (Living, Bedroom, Kitchen, Lighting): Framed Scandinavian Art + Floating Shelves + IKEA Price Tags!
+	for art_x in [-2.6, 2.6]:
+		var art_w := rng.randf_range(0.85, 1.25)
+		var art_h := rng.randf_range(1.05, 1.45)
+		_add_mesh_box(wh, Vector3(art_w + 0.10, art_h + 0.10, 0.05), Vector3(art_x, 2.25, 0.03), frame_wood)
+		_add_mesh_box(wh, Vector3(art_w, art_h, 0.02), Vector3(art_x, 2.25, 0.06), ProceduralTextures.get_poster_material(rng.randi()))
+
+	# Center wall floating shelf with decorative vases, books, or IKEA yellow price placard
+	if rng.randf() < 0.65:
+		_add_mesh_box(wh, Vector3(1.9, 0.06, 0.28), Vector3(0.0, 1.85, 0.15), shelf_wood)
+		_add_cyl(wh, 0.06, 0.08, 0.22, Vector3(-0.55, 1.99, 0.16), ProceduralTextures.get_colored_material(Color(0.22, 0.48, 0.64), 0.25), Vector3.ZERO, 12)
+		_add_mesh_box(wh, Vector3(0.24, 0.22, 0.16), Vector3(0.05, 1.99, 0.16), ProceduralTextures.get_colored_material(Color(0.88, 0.34, 0.26), 0.65))
+		_add_cyl(wh, 0.05, 0.05, 0.14, Vector3(0.58, 1.95, 0.16), ProceduralTextures.get_colored_material(Color(0.96, 0.92, 0.78), 0.4), Vector3.ZERO, 10)
+	else:
+		# Iconic yellow/blue IKEA hanging price tag sign!
+		_add_mesh_box(wh, Vector3(0.92, 0.68, 0.04), Vector3(0.0, 2.15, 0.03), tag_yellow)
+		_add_mesh_box(wh, Vector3(0.92, 0.14, 0.05), Vector3(0.0, 2.42, 0.035), tag_blue)
+		var plbl := Label3D.new()
+		plbl.text = IKEA_PRICE_TAGS[rng.randi() % IKEA_PRICE_TAGS.size()]
+		plbl.font_size = 28
+		plbl.pixel_size = 0.0046
+		plbl.modulate = Color(0.05, 0.08, 0.15)
+		plbl.position = Vector3(0.0, 2.08, 0.065)
+		wh.add_child(plbl)
+
+
+static func _spawn_biome_clutter_piece(parent: Node3D, biome_id: String, pos: Vector3, rot_y: float, idx: int, rng: RandomNumberGenerator) -> void:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation.y = rot_y
+	parent.add_child(holder)
+
+	match biome_id:
+		"showroom_living":
+			match idx % 5:
+				0: _decor_coffee_table(holder, rng)
+				1: _decor_armchair(holder, Color(0.76, 0.68, 0.56))
+				2: _decor_floor_lamp(holder, Color(0.96, 0.92, 0.80))
+				3: _decor_shopping_bag_stand(holder)
+				_: _decor_small_plant_and_basket(holder)
+		"showroom_bedroom":
+			match idx % 5:
+				0: _decor_nightstand_lamp(holder)
+				1: _decor_armchair(holder, Color(0.42, 0.48, 0.58))
+				2: _decor_ottoman_bench(holder)
+				3: _decor_laundry_hamper(holder)
+				_: _decor_floor_lamp(holder, Color(0.94, 0.90, 0.84))
+		"showroom_kitchen":
+			match idx % 4:
+				0: _decor_dining_chair_pair(holder)
+				1: _decor_kitchen_stool_table(holder)
+				2: _decor_small_plant_and_basket(holder)
+				_: _decor_shopping_bag_stand(holder)
+		"lighting_decor":
+			match idx % 4:
+				0: _decor_floor_lamp(holder, Color(1.0, 0.92, 0.70))
+				1: _decor_vase_pedestal(holder, rng)
+				2: _decor_small_plant_and_basket(holder)
+				_: _decor_floor_lamp(holder, Color(0.92, 0.84, 0.72))
+		"food_court":
+			match idx % 4:
+				0: _decor_bistro_table_set(holder)
+				1: _decor_bistro_table_set(holder)
+				2: _decor_trash_bin_station(holder)
+				_: _decor_dining_chair_pair(holder)
+		"self_serve_warehouse":
+			match idx % 4:
+				0: _decor_pallet_stack(holder)
+				1: _decor_cone(holder, Vector3.ZERO)
+				2: _decor_pallet_jack(holder)
+				_: _decor_bollard_pair(holder)
+		"employee_only":
+			match idx % 4:
+				0: _decor_water_cooler(holder)
+				1: _decor_mop_bucket(holder)
+				2: _decor_archive_boxes(holder)
+				_: _decor_trash_bin_station(holder)
+		_:
+			_decor_coffee_table(holder, rng)
+
+
+static func _decor_coffee_table(p: Node3D, rng: RandomNumberGenerator) -> void:
+	var wood := ProceduralTextures.get_wood_material(Color(0.76, 0.64, 0.48))
+	_add_mesh_box(p, Vector3(1.15, 0.06, 0.68), Vector3(0.0, 0.44, 0.0), wood)
+	_add_mesh_box(p, Vector3(1.05, 0.03, 0.58), Vector3(0.0, 0.18, 0.0), wood)
+	for lx in [-0.50, 0.50]:
+		for lz in [-0.27, 0.27]:
+			_add_cyl(p, 0.028, 0.022, 0.42, Vector3(lx, 0.21, lz), wood, Vector3.ZERO, 10)
+	# IKEA catalog magazine + ceramic mug + small bowl on tabletop
+	_add_mesh_box(p, Vector3(0.28, 0.02, 0.22), Vector3(-0.24, 0.48, 0.06), ProceduralTextures.get_colored_material(Color(0.05, 0.30, 0.68), 0.45))
+	_add_cyl(p, 0.042, 0.038, 0.09, Vector3(0.22, 0.515, -0.08), ProceduralTextures.get_colored_material(Color(0.96, 0.84, 0.16) if rng.randf() < 0.5 else Color(0.94, 0.95, 0.97), 0.2), Vector3.ZERO, 12)
+
+
+static func _decor_armchair(p: Node3D, fab_col: Color) -> void:
+	var birch := ProceduralTextures.get_wood_material(Color(0.80, 0.68, 0.50))
+	var fab := ProceduralTextures.get_fabric_material(fab_col)
+	# POÄNG-style cantilevered curved Scandinavian armchair!
+	for sx in [-0.34, 0.34]:
+		_add_mesh_box(p, Vector3(0.05, 0.06, 0.72), Vector3(sx, 0.03, 0.0), birch)
+		_add_mesh_box(p, Vector3(0.05, 0.54, 0.06), Vector3(sx, 0.30, 0.30), birch)
+		_add_mesh_box(p, Vector3(0.05, 0.05, 0.66), Vector3(sx, 0.56, 0.0), birch)
+	var seat := _add_mesh_box(p, Vector3(0.64, 0.12, 0.58), Vector3(0.0, 0.38, 0.04), fab)
+	seat.rotation.x = -0.10
+	var back := _add_mesh_box(p, Vector3(0.64, 0.68, 0.12), Vector3(0.0, 0.74, -0.26), fab)
+	back.rotation.x = -0.24
+	_add_cyl(p, 0.07, 0.07, 0.60, Vector3(0.0, 1.04, -0.34), fab, Vector3(0.0, 0.0, PI * 0.5), 12)
+
+
+static func _decor_floor_lamp(p: Node3D, shade_col: Color) -> void:
+	var brass := ProceduralTextures.get_metal_material(Color(0.76, 0.64, 0.36), 0.30, 0.80)
+	var shade := ProceduralTextures.get_colored_material(shade_col, 0.55, 0.0, 0.95)
+	_add_cyl(p, 0.18, 0.20, 0.04, Vector3(0.0, 0.02, 0.0), brass, Vector3.ZERO, 16)
+	_add_cyl(p, 0.018, 0.022, 1.56, Vector3(0.0, 0.80, 0.0), brass, Vector3.ZERO, 12)
+	_add_cyl(p, 0.18, 0.26, 0.36, Vector3(0.0, 1.66, 0.0), shade, Vector3.ZERO, 18)
+
+
+static func _decor_shopping_bag_stand(p: Node3D) -> void:
+	var metal := ProceduralTextures.get_metal_material(Color(0.72, 0.75, 0.78), 0.35, 0.8)
+	var bag_yel := ProceduralTextures.get_colored_material(Color(0.99, 0.85, 0.10), 0.55)
+	var bag_blu := ProceduralTextures.get_colored_material(Color(0.04, 0.30, 0.68), 0.55)
+	# Iconic yellow/blue FRAKTA shopping bag & store map rack!
+	_add_cyl(p, 0.22, 0.24, 0.05, Vector3(0.0, 0.025, 0.0), metal, Vector3.ZERO, 14)
+	_add_cyl(p, 0.024, 0.024, 1.25, Vector3(0.0, 0.65, 0.0), metal, Vector3.ZERO, 10)
+	_add_mesh_box(p, Vector3(0.56, 0.04, 0.04), Vector3(0.0, 1.26, 0.0), metal)
+	for i in range(4):
+		_add_mesh_box(p, Vector3(0.46, 0.54, 0.05), Vector3(0.0, 0.94, -0.09 + float(i) * 0.06), bag_yel if i < 2 else bag_blu)
+
+
+static func _decor_small_plant_and_basket(p: Node3D) -> void:
+	var wicker := ProceduralTextures.get_wood_material(Color(0.74, 0.60, 0.38))
+	var pot := ProceduralTextures.get_colored_material(Color(0.90, 0.88, 0.84), 0.45)
+	var leaf := ProceduralTextures.get_foliage_material(Color(0.24, 0.64, 0.28))
+	# Woven basket with folded blanket
+	_add_cyl(p, 0.24, 0.20, 0.36, Vector3(-0.28, 0.18, 0.0), wicker, Vector3.ZERO, 16)
+	_add_sphere(p, 0.20, 0.22, Vector3(-0.28, 0.38, 0.0), ProceduralTextures.get_fabric_material(Color(0.76, 0.44, 0.36)))
+	# Ceramic mini-plant
+	_add_cyl(p, 0.16, 0.13, 0.28, Vector3(0.26, 0.14, 0.08), pot, Vector3.ZERO, 14)
+	for i in range(5):
+		var a := float(i) * TAU / 5.0
+		var lf := _add_sphere(p, 0.11, 0.26, Vector3(0.26 + cos(a) * 0.10, 0.38, 0.08 + sin(a) * 0.10), leaf, Vector3(0.9, 1.2, 0.25))
+		lf.rotation = Vector3(0.45, -a, 0.0)
+
+
+static func _decor_nightstand_lamp(p: Node3D) -> void:
+	var wood := ProceduralTextures.get_wood_material(Color(0.86, 0.84, 0.80))
+	var handle := ProceduralTextures.get_metal_material(Color(0.32, 0.34, 0.38), 0.35, 0.8)
+	_add_mesh_box(p, Vector3(0.52, 0.56, 0.46), Vector3(0.0, 0.28, 0.0), wood)
+	_add_mesh_box(p, Vector3(0.18, 0.02, 0.03), Vector3(0.0, 0.42, 0.24), handle)
+	_add_mesh_box(p, Vector3(0.18, 0.02, 0.03), Vector3(0.0, 0.18, 0.24), handle)
+	# Glowing bedside lamp
+	_add_cyl(p, 0.05, 0.08, 0.18, Vector3(0.0, 0.65, 0.0), ProceduralTextures.get_colored_material(Color(0.24, 0.42, 0.62), 0.25), Vector3.ZERO, 12)
+	_add_cyl(p, 0.10, 0.14, 0.18, Vector3(0.0, 0.82, 0.0), ProceduralTextures.get_colored_material(Color(1.0, 0.94, 0.78), 0.5, 0.0, 0.85), Vector3.ZERO, 14)
+
+
+static func _decor_ottoman_bench(p: Node3D) -> void:
+	var wood := ProceduralTextures.get_wood_material(Color(0.54, 0.38, 0.24))
+	var fab := ProceduralTextures.get_fabric_material(Color(0.38, 0.48, 0.58))
+	_add_mesh_box(p, Vector3(1.10, 0.18, 0.48), Vector3(0.0, 0.38, 0.0), fab)
+	for lx in [-0.46, 0.46]:
+		for lz in [-0.18, 0.18]:
+			_add_cyl(p, 0.028, 0.020, 0.30, Vector3(lx, 0.15, lz), wood, Vector3.ZERO, 10)
+
+
+static func _decor_laundry_hamper(p: Node3D) -> void:
+	var wicker := ProceduralTextures.get_wood_material(Color(0.76, 0.66, 0.50))
+	var lid := ProceduralTextures.get_fabric_material(Color(0.92, 0.90, 0.86))
+	_add_cyl(p, 0.24, 0.20, 0.62, Vector3(0.0, 0.31, 0.0), wicker, Vector3.ZERO, 16)
+	_add_cyl(p, 0.25, 0.25, 0.06, Vector3(0.0, 0.64, 0.0), lid, Vector3.ZERO, 16)
+
+
+static func _decor_dining_chair_pair(p: Node3D) -> void:
+	var wood := ProceduralTextures.get_wood_material(Color(0.58, 0.40, 0.24))
+	var seat_c := ProceduralTextures.get_fabric_material(Color(0.84, 0.82, 0.76))
+	for cx in [-0.44, 0.44]:
+		for lx in [-0.18, 0.18]:
+			for lz in [-0.18, 0.18]:
+				_add_cyl(p, 0.02, 0.016, 0.44, Vector3(cx + lx, 0.22, lz), wood, Vector3.ZERO, 8)
+		_add_mesh_box(p, Vector3(0.44, 0.06, 0.44), Vector3(cx, 0.46, 0.0), seat_c)
+		_add_mesh_box(p, Vector3(0.44, 0.44, 0.05), Vector3(cx, 0.70, -0.20), wood)
+
+
+static func _decor_kitchen_stool_table(p: Node3D) -> void:
+	var metal := ProceduralTextures.get_metal_material(Color(0.24, 0.26, 0.30), 0.38, 0.72)
+	var wood := ProceduralTextures.get_wood_material(Color(0.82, 0.70, 0.50))
+	_add_cyl(p, 0.38, 0.38, 0.05, Vector3(0.0, 0.92, 0.0), wood, Vector3.ZERO, 18)
+	_add_cyl(p, 0.04, 0.04, 0.90, Vector3(0.0, 0.45, 0.0), metal, Vector3.ZERO, 12)
+	_add_cyl(p, 0.26, 0.28, 0.04, Vector3(0.0, 0.02, 0.0), metal, Vector3.ZERO, 16)
+	# Kettle & mugs on bistro table
+	_add_cyl(p, 0.08, 0.10, 0.18, Vector3(0.08, 1.03, 0.0), ProceduralTextures.get_metal_material(Color(0.84, 0.86, 0.90), 0.18, 0.9), Vector3.ZERO, 14)
+
+
+static func _decor_vase_pedestal(p: Node3D, rng: RandomNumberGenerator) -> void:
+	var ped := ProceduralTextures.get_wall_material(Color(0.90, 0.90, 0.88))
+	_add_mesh_box(p, Vector3(0.72, 0.86, 0.72), Vector3(0.0, 0.43, 0.0), ped)
+	var vase_cols := [Color(0.16, 0.44, 0.68), Color(0.88, 0.64, 0.22), Color(0.76, 0.32, 0.26), Color(0.24, 0.56, 0.42)]
+	for vx in [-0.18, 0.16]:
+		var vc: Color = vase_cols[rng.randi() % vase_cols.size()]
+		_add_cyl(p, 0.06, 0.11, 0.34, Vector3(vx, 1.03, rng.randf_range(-0.14, 0.14)), ProceduralTextures.get_colored_material(vc, 0.18), Vector3.ZERO, 14)
+
+
+static func _decor_bistro_table_set(p: Node3D) -> void:
+	var top := ProceduralTextures.get_colored_material(Color(0.94, 0.94, 0.92), 0.30)
+	var steel := ProceduralTextures.get_metal_material(Color(0.72, 0.76, 0.80), 0.30, 0.80)
+	var chair_col := ProceduralTextures.get_colored_material(Color(0.06, 0.32, 0.68), 0.42)
+	# Round cafeteria table + 2 blue IKEA chairs + dining tray
+	_add_cyl(p, 0.52, 0.52, 0.05, Vector3(0.0, 0.74, 0.0), top, Vector3.ZERO, 20)
+	_add_cyl(p, 0.045, 0.045, 0.72, Vector3(0.0, 0.36, 0.0), steel, Vector3.ZERO, 12)
+	_add_cyl(p, 0.28, 0.30, 0.04, Vector3(0.0, 0.02, 0.0), steel, Vector3.ZERO, 16)
+	# Tray & soda cup
+	_add_mesh_box(p, Vector3(0.38, 0.02, 0.26), Vector3(-0.08, 0.775, 0.04), ProceduralTextures.get_colored_material(Color(0.22, 0.24, 0.28), 0.55))
+	_add_cyl(p, 0.04, 0.032, 0.12, Vector3(0.18, 0.83, -0.06), ProceduralTextures.get_colored_material(Color(0.96, 0.82, 0.14), 0.35), Vector3.ZERO, 10)
+	for sx in [-0.74, 0.74]:
+		_add_mesh_box(p, Vector3(0.40, 0.05, 0.40), Vector3(sx, 0.45, 0.0), chair_col)
+		_add_mesh_box(p, Vector3(0.05, 0.42, 0.40), Vector3(sx + signf(sx) * 0.18, 0.66, 0.0), chair_col)
+		_add_cyl(p, 0.025, 0.025, 0.44, Vector3(sx, 0.22, 0.0), steel, Vector3.ZERO, 10)
+
+
+static func _decor_trash_bin_station(p: Node3D) -> void:
+	var bin_m := ProceduralTextures.get_metal_material(Color(0.32, 0.36, 0.42), 0.45, 0.55)
+	_add_mesh_box(p, Vector3(0.56, 0.92, 0.48), Vector3(0.0, 0.46, 0.0), bin_m)
+	_add_mesh_box(p, Vector3(0.46, 0.22, 0.06), Vector3(0.0, 0.74, 0.24), ProceduralTextures.get_colored_material(Color(0.08, 0.10, 0.12), 0.8))
+
+
+static func _decor_pallet_stack(p: Node3D) -> void:
+	var pw := ProceduralTextures.get_wood_material(Color(0.60, 0.44, 0.26), 0.88)
+	var cb := ProceduralTextures.get_cardboard_material(Color(0.74, 0.58, 0.38))
+	for i in range(2):
+		_add_mesh_box(p, Vector3(1.15, 0.12, 0.95), Vector3(0.0, 0.06 + float(i) * 0.13, 0.0), pw)
+	_add_mesh_box(p, Vector3(0.95, 0.56, 0.82), Vector3(0.0, 0.54, 0.0), cb)
+
+
+static func _decor_cone(p: Node3D, pos: Vector3) -> void:
+	var org := ProceduralTextures.get_colored_material(Color(0.98, 0.40, 0.06), 0.45)
+	var wht := ProceduralTextures.get_colored_material(Color(0.96, 0.96, 0.96), 0.35, 0.0, 0.25)
+	_add_mesh_box(p, Vector3(0.36, 0.05, 0.36), pos + Vector3(0.0, 0.025, 0.0), org)
+	_add_cyl(p, 0.03, 0.14, 0.58, pos + Vector3(0.0, 0.33, 0.0), org, Vector3.ZERO, 14)
+	_add_cyl(p, 0.072, 0.095, 0.12, pos + Vector3(0.0, 0.40, 0.0), wht, Vector3.ZERO, 14)
+
+
+static func _decor_pallet_jack(p: Node3D) -> void:
+	# Bright safety-yellow warehouse manual pallet jack!
+	var yel := ProceduralTextures.get_metal_material(Color(0.96, 0.74, 0.08), 0.35, 0.55)
+	var blk := ProceduralTextures.get_colored_material(Color(0.12, 0.13, 0.15), 0.75)
+	for fx in [-0.22, 0.22]:
+		_add_mesh_box(p, Vector3(0.14, 0.07, 1.15), Vector3(fx, 0.08, 0.20), yel)
+	_add_mesh_box(p, Vector3(0.56, 0.34, 0.28), Vector3(0.0, 0.24, -0.45), yel)
+	var handle := _add_cyl(p, 0.022, 0.026, 1.05, Vector3(0.0, 0.76, -0.58), blk, Vector3(-0.28, 0.0, 0.0), 10)
+	_add_cyl(p, 0.022, 0.022, 0.26, Vector3(0.0, 1.24, -0.72), yel, Vector3(0.0, 0.0, PI * 0.5), 10)
+	handle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+static func _decor_bollard_pair(p: Node3D) -> void:
+	var haz := ProceduralTextures.get_hazard_stripe_material()
+	for bx in [-0.45, 0.45]:
+		_add_cyl(p, 0.09, 0.09, 0.92, Vector3(bx, 0.46, 0.0), haz, Vector3.ZERO, 14)
+		_add_sphere(p, 0.09, 0.18, Vector3(bx, 0.92, 0.0), ProceduralTextures.get_colored_material(Color(0.96, 0.78, 0.10), 0.35))
+
+
+static func _decor_water_cooler(p: Node3D) -> void:
+	var wht := ProceduralTextures.get_colored_material(Color(0.92, 0.94, 0.96), 0.35)
+	var jug := ProceduralTextures.get_colored_material(Color(0.32, 0.72, 0.96), 0.14, 0.1)
+	_add_mesh_box(p, Vector3(0.42, 0.94, 0.42), Vector3(0.0, 0.47, 0.0), wht)
+	_add_cyl(p, 0.15, 0.15, 0.46, Vector3(0.0, 1.18, 0.0), jug, Vector3.ZERO, 16)
+
+
+static func _decor_mop_bucket(p: Node3D) -> void:
+	var yel := ProceduralTextures.get_colored_material(Color(0.98, 0.80, 0.10), 0.42)
+	var wood := ProceduralTextures.get_wood_material(Color(0.72, 0.56, 0.36))
+	_add_mesh_box(p, Vector3(0.44, 0.38, 0.34), Vector3(0.0, 0.22, 0.0), yel)
+	var stick := _add_cyl(p, 0.016, 0.016, 1.35, Vector3(0.14, 0.76, 0.0), wood, Vector3(0.0, 0.0, -0.18), 8)
+	stick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+static func _decor_archive_boxes(p: Node3D) -> void:
+	var box_w := ProceduralTextures.get_colored_material(Color(0.88, 0.86, 0.80), 0.82)
+	var lid_b := ProceduralTextures.get_colored_material(Color(0.14, 0.32, 0.60), 0.7)
+	for i in range(2):
+		var by := 0.20 + float(i) * 0.40
+		_add_mesh_box(p, Vector3(0.46, 0.34, 0.58), Vector3(0.0, by, 0.0), box_w)
+		_add_mesh_box(p, Vector3(0.49, 0.07, 0.61), Vector3(0.0, by + 0.17, 0.0), lid_b)

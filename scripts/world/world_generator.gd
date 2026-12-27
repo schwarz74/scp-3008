@@ -409,14 +409,17 @@ func _mark_guiding_arrows() -> void:
 
 
 func _populate_all_cell_props(rng: RandomNumberGenerator) -> void:
-	# Candidate local prop slots kept away from center walkway & doorways
+	# Candidate local prop slots kept neatly around room quadrants & solid wall alcoves
+	# while preserving wide central walkways connecting every open doorway!
 	var slot_positions: Array[Vector3] = [
-		Vector3(-3.4, 0.0, -3.4),
-		Vector3(3.4, 0.0, -3.4),
-		Vector3(-3.4, 0.0, 3.4),
-		Vector3(3.4, 0.0, 3.4),
-		Vector3(-3.8, 0.0, 0.0),
-		Vector3(3.8, 0.0, 0.0),
+		Vector3(-3.5, 0.0, -3.5),
+		Vector3(3.5, 0.0, -3.5),
+		Vector3(-3.5, 0.0, 3.5),
+		Vector3(3.5, 0.0, 3.5),
+		Vector3(-4.2, 0.0, 0.0),
+		Vector3(4.2, 0.0, 0.0),
+		Vector3(0.0, 0.0, -4.2),
+		Vector3(0.0, 0.0, 4.2),
 	]
 
 	for coord in cells:
@@ -430,23 +433,27 @@ func _populate_all_cell_props(rng: RandomNumberGenerator) -> void:
 		var is_exit: bool = bool(cell["is_exit"])
 		var prop_list: Array = []
 
-		var count := 2 if is_exit else (4 if is_spawn else rng.randi_range(3, 5))
+		var count := 2 if is_exit else (5 if is_spawn else rng.randi_range(4, 6))
 		var used_slots: Array[int] = []
 		var walls: Array = cell["walls"]
 
 		for i in range(count):
 			var slot_idx := -1
-			for _tries in range(8):
+			for _tries in range(12):
 				var cand := rng.randi() % slot_positions.size()
 				if used_slots.has(cand):
 					continue
 				# Keep front of Sealed Exit door clear for fortifications!
-				if is_exit and cand < 2:
+				if is_exit and (cand < 2 or cand == 6):
 					continue
-				# Keep doorway slots clear if wall is open
+				# Keep open doorways completely unobstructed!
 				if cand == 4 and not bool(walls[DIR_W]):
 					continue
 				if cand == 5 and not bool(walls[DIR_E]):
+					continue
+				if cand == 6 and (not bool(walls[DIR_N]) or is_spawn):
+					continue
+				if cand == 7 and not bool(walls[DIR_S]):
 					continue
 				slot_idx = cand
 				break
@@ -455,15 +462,17 @@ func _populate_all_cell_props(rng: RandomNumberGenerator) -> void:
 			used_slots.append(slot_idx)
 
 			var chosen_prop_id := _pick_weighted_prop(prop_table, rng)
-			# Guarantee starter spawn cell has an Allen Wrench Parts Bin + Cardboard + Bookshelf
+			# Guarantee starter spawn cell has an Allen Wrench Parts Bin + Cardboard + Bookshelf + Sofa
 			if is_spawn and i == 0:
 				chosen_prop_id = "allen_drop_bin"
 			elif is_spawn and i == 1:
 				chosen_prop_id = "cardboard_stack"
 			elif is_spawn and i == 2:
 				chosen_prop_id = "bookshelf"
+			elif is_spawn and i == 3:
+				chosen_prop_id = "sofa"
 
-			var jitter := Vector3(rng.randf_range(-0.45, 0.45), 0.0, rng.randf_range(-0.45, 0.45))
+			var jitter := Vector3(rng.randf_range(-0.35, 0.35), 0.0, rng.randf_range(-0.35, 0.35))
 			var local_pos := slot_positions[slot_idx] + jitter
 			var rot_y := float(rng.randi() % 4) * (PI * 0.5)
 			var prop_uid := "p_%d_%d_%d" % [coord.x, coord.y, i]
