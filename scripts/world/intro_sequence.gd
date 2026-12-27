@@ -89,11 +89,14 @@ func _trigger_scp3008_anomaly() -> void:
 
 
 func _build_parking_lot_and_facade() -> void:
-	# Dusk outdoor sunlight for the parking lot
+	# Dusk outdoor sunlight for the parking lot with crisp real-time directional shadows!
 	_outside_light = DirectionalLight3D.new()
 	_outside_light.rotation_degrees = Vector3(-34.0, 28.0, 0.0)
 	_outside_light.light_color = Color(0.86, 0.90, 1.0)
-	_outside_light.light_energy = 1.25
+	_outside_light.light_energy = 1.35
+	_outside_light.shadow_enabled = true
+	_outside_light.shadow_blur = 1.6
+	_outside_light.directional_shadow_max_distance = 75.0
 	add_child(_outside_light)
 
 	# Extended outer ground plane outside the parking lot fence so jumping never reveals empty void
@@ -157,11 +160,17 @@ func _build_parking_lot_and_facade() -> void:
 		_cyl_only(0.06, 0.07, 1.25, Vector3(lx + arm_dir * 0.52, 6.28, -22.0), pole_mat, Vector3(0.0, 0.0, PI * 0.5), 10)
 		_mesh_only(Vector3(0.92, 0.18, 0.42), Vector3(lx + arm_dir * 1.15, 6.28, -22.0), pole_mat)
 		_mesh_only(Vector3(0.76, 0.08, 0.32), Vector3(lx + arm_dir * 1.15, 6.17, -22.0), bulb_mat)
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(lx + arm_dir * 1.15, 5.85, -22.0)
+		var lamp := SpotLight3D.new()
+		lamp.position = Vector3(lx + arm_dir * 1.15, 5.95, -22.0)
+		lamp.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 		lamp.light_color = Color(1.0, 0.90, 0.72)
-		lamp.light_energy = 2.0
-		lamp.omni_range = 18.0
+		lamp.light_energy = 4.6
+		lamp.spot_range = 20.0
+		lamp.spot_angle = 72.0
+		lamp.spot_angle_attenuation = 0.55
+		lamp.shadow_enabled = true
+		lamp.shadow_bias = 0.04
+		lamp.shadow_blur = 1.8
 		add_child(lamp)
 
 	# Giant iconic Swedish blue-and-yellow big-box storefront facade at Z = -13.5
@@ -275,12 +284,18 @@ func _build_parking_lot_and_facade() -> void:
 	# Angled showroom display baffle right at the transition so player curves around and loses line of sight!
 	_box(Vector3(5.6, 3.4, 0.35), Vector3(-2.6, 1.7, -6.4), ikea_blue)
 
-	# Bright welcoming lobby light
-	var lobby_light := OmniLight3D.new()
-	lobby_light.position = Vector3(0.0, 4.4, -9.5)
+	# Bright welcoming lobby ceiling spotlight casting shadows onto the lobby tiles!
+	var lobby_light := SpotLight3D.new()
+	lobby_light.position = Vector3(0.0, 4.95, -9.5)
+	lobby_light.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	lobby_light.light_color = Color(1.0, 0.97, 0.90)
-	lobby_light.light_energy = 2.0
-	lobby_light.omni_range = 14.0
+	lobby_light.light_energy = 4.0
+	lobby_light.spot_range = 16.0
+	lobby_light.spot_angle = 76.0
+	lobby_light.spot_angle_attenuation = 0.55
+	lobby_light.shadow_enabled = true
+	lobby_light.shadow_bias = 0.04
+	lobby_light.shadow_blur = 1.7
 	add_child(lobby_light)
 
 	# Yellow directional arrow leading into the infinite showroom

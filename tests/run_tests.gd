@@ -196,6 +196,9 @@ func _test_full_gameplay_lifecycle() -> void:
 	await get_tree().process_frame
 	_assert(not world.is_intro_active(), "SCP-3008 anomaly triggered and sealed entrance behind player")
 	_assert(AudioManager.get_current_music_scene() == "peaceful_day", "Dynamic music transitioned to 'peaceful_day'")
+	world.day_night._update_shadow_budget()
+	_assert(world.day_night.get_active_shadow_light_count() >= 5, "Real-time shadow-casting ceiling lights active (%d lights)" % world.day_night.get_active_shadow_light_count())
+	_assert(world.player._flashlight.shadow_enabled and world.player._shadow_body != null, "Player flashlight shadows and player shadow-casting body active")
 
 	# Test Harvesting Yield vs. Noise vs. Speed
 	var inv := world.player.inventory

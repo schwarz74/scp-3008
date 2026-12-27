@@ -81,6 +81,7 @@ func initialize_world(save_data: Dictionary) -> void:
 	player.name = "Player"
 	add_child(player)
 	player.initialize_from_save(self, _save_data.get("player", {}))
+	day_night.set_player_ref(player)
 
 	# Restore saved fortifications & base structures
 	for st_data in _world_deltas.get("placed_structures", []):

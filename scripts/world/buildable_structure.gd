@@ -243,9 +243,12 @@ func _build_visual_and_collision(def: Dictionary) -> void:
 			_spotlight = SpotLight3D.new()
 			_spotlight.position = Vector3(0.0, sz.y, -0.22)
 			_spotlight.light_color = Color(1.0, 0.98, 0.88)
-			_spotlight.light_energy = 5.5
-			_spotlight.spot_range = 18.0
-			_spotlight.spot_angle = 44.0
+			_spotlight.light_energy = 6.2
+			_spotlight.spot_range = 20.0
+			_spotlight.spot_angle = 46.0
+			_spotlight.shadow_enabled = true
+			_spotlight.shadow_bias = 0.035
+			_spotlight.shadow_blur = 1.6
 			add_child(_spotlight)
 			_spot_ambient = OmniLight3D.new()
 			_spot_ambient.position = Vector3(0.0, sz.y, -0.5)

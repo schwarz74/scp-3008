@@ -39,8 +39,9 @@ var _ray: RayCast3D
 var _flashlight: SpotLight3D
 var _viewmodel_root: Node3D
 var _viewmodel_container: Node3D
+var _shadow_body: Node3D
 var _build_ghost: MeshInstance3D
-var _build_ghost_mat: StandardMaterial3D
+var _build_ghost_mat: Material
 var _collision_shape: CollisionShape3D
 
 var _action_cooldown: float = 0.0
@@ -224,9 +225,11 @@ func _process_movement(delta: float, input_enabled: bool) -> void:
 			regen *= 0.5
 		stamina = minf(100.0, stamina + regen * delta)
 
-	# Smooth eye height crouch transition
+	# Smooth eye height crouch transition (and crouch-scale the player's shadow body!)
 	var target_eye := 1.02 if is_crouching else 1.62
 	_head.position.y = lerpf(_head.position.y, target_eye, delta * 10.0)
+	if _shadow_body:
+		_shadow_body.scale.y = lerpf(_shadow_body.scale.y, 0.65 if is_crouching else 1.0, delta * 10.0)
 
 	move_and_slide()
 
@@ -532,7 +535,11 @@ func _update_build_ghost() -> void:
 	_build_ghost.rotation.y = build_rotation_y
 
 	var affordable := inventory.can_build(st_id)
-	_build_ghost_mat.albedo_color = Color(0.20, 0.90, 0.45, 0.42) if affordable else Color(0.95, 0.22, 0.22, 0.42)
+	var ghost_col := Color(0.20, 0.92, 0.48, 0.45) if affordable else Color(0.96, 0.22, 0.22, 0.45)
+	if _build_ghost_mat is ShaderMaterial:
+		(_build_ghost_mat as ShaderMaterial).set_shader_parameter("tint_color", ghost_col)
+	elif _build_ghost_mat is StandardMaterial3D:
+		(_build_ghost_mat as StandardMaterial3D).albedo_color = ghost_col
 
 
 func _update_interaction_ray() -> void:
@@ -752,11 +759,59 @@ func _build_player_rig() -> void:
 	_flashlight = SpotLight3D.new()
 	_flashlight.position = Vector3(0.16, -0.10, -0.15)
 	_flashlight.light_color = Color(1.0, 0.96, 0.88)
-	_flashlight.light_energy = 3.8
-	_flashlight.spot_range = 24.0
-	_flashlight.spot_angle = 36.0
+	_flashlight.light_energy = 4.6
+	_flashlight.spot_range = 26.0
+	_flashlight.spot_angle = 38.0
+	_flashlight.shadow_enabled = true
+	_flashlight.shadow_bias = 0.03
+	_flashlight.shadow_blur = 1.4
 	_flashlight.visible = false
 	_camera.add_child(_flashlight)
+
+	# Shadow-only third-person player humanoid silhouette so the player casts a real shadow
+	# onto the floor from overhead ceiling lights, streetlamps, and LED spotlights without obstructing FPS view!
+	_shadow_body = Node3D.new()
+	_shadow_body.name = "PlayerShadowBody"
+	add_child(_shadow_body)
+	var s_torso := MeshInstance3D.new()
+	var t_cap := CapsuleMesh.new()
+	t_cap.radius = 0.22
+	t_cap.height = 0.92
+	s_torso.mesh = t_cap
+	s_torso.position = Vector3(0.0, 1.18, 0.04)
+	s_torso.scale = Vector3(1.15, 1.0, 0.72)
+	s_torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_shadow_body.add_child(s_torso)
+
+	var s_head := MeshInstance3D.new()
+	var h_sph := SphereMesh.new()
+	h_sph.radius = 0.14
+	h_sph.height = 0.30
+	s_head.mesh = h_sph
+	s_head.position = Vector3(0.0, 1.66, 0.04)
+	s_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_shadow_body.add_child(s_head)
+
+	for sx in [-0.12, 0.12]:
+		var s_leg := MeshInstance3D.new()
+		var l_cyl := CylinderMesh.new()
+		l_cyl.top_radius = 0.085
+		l_cyl.bottom_radius = 0.068
+		l_cyl.height = 0.82
+		s_leg.mesh = l_cyl
+		s_leg.position = Vector3(sx, 0.41, 0.04)
+		s_leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_shadow_body.add_child(s_leg)
+	for ax in [-0.30, 0.30]:
+		var s_arm := MeshInstance3D.new()
+		var a_cyl := CylinderMesh.new()
+		a_cyl.top_radius = 0.06
+		a_cyl.bottom_radius = 0.05
+		a_cyl.height = 0.68
+		s_arm.mesh = a_cyl
+		s_arm.position = Vector3(ax, 1.15, 0.04)
+		s_arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_shadow_body.add_child(s_arm)
 
 	_viewmodel_root = Node3D.new()
 	_viewmodel_root.position = Vector3(0.32, -0.26, -0.48)
@@ -765,16 +820,25 @@ func _build_player_rig() -> void:
 	_viewmodel_container = Node3D.new()
 	_viewmodel_root.add_child(_viewmodel_container)
 
-	# Build-mode 3D ghost preview mesh (lives in top-level world space)
+	# Build-mode 3D ghost preview mesh powered by animated hologram_ghost.gdshader
 	_build_ghost = MeshInstance3D.new()
 	_build_ghost.top_level = true
 	_build_ghost.visible = false
+	_build_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var gm := BoxMesh.new()
 	gm.size = Vector3(2.4, 1.8, 0.28)
 	_build_ghost.mesh = gm
-	_build_ghost_mat = StandardMaterial3D.new()
-	_build_ghost_mat.albedo_color = Color(0.2, 0.9, 0.45, 0.42)
-	_build_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_build_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var holo_shader := load("res://assets/shaders/hologram_ghost.gdshader") as Shader
+	if holo_shader:
+		var sm := ShaderMaterial.new()
+		sm.shader = holo_shader
+		sm.set_shader_parameter("tint_color", Color(0.20, 0.92, 0.48, 0.45))
+		_build_ghost_mat = sm
+	else:
+		var std := StandardMaterial3D.new()
+		std.albedo_color = Color(0.2, 0.9, 0.45, 0.42)
+		std.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		std.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_build_ghost_mat = std
 	_build_ghost.material_override = _build_ghost_mat
 	add_child(_build_ghost)

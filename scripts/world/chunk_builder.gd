@@ -213,33 +213,58 @@ static func _build_ceiling_fixture(parent: Node3D, biome: Dictionary, is_exit: b
 
 	# Metallic recessed industrial troffer housing + side reflectors
 	var housing_mat := ProceduralTextures.get_metal_material(Color(0.76, 0.78, 0.82), 0.35, 0.72)
-	_add_mesh_box(fixture, Vector3(3.1, 0.10, 0.68), Vector3(0.0, 0.02, 0.0), housing_mat)
-	# Twin cylindrical fluorescent light tubes!
-	var tube_mat := StandardMaterial3D.new()
-	tube_mat.albedo_color = Color(0.96, 0.97, 1.0)
-	tube_mat.emission_enabled = true
-	tube_mat.emission = Color(1.0, 0.22, 0.18) if is_exit else biome["light_color"]
-	tube_mat.emission_energy_multiplier = 2.6 if not is_exit else 1.4
+	var troffer_box := _add_mesh_box(fixture, Vector3(3.1, 0.10, 0.68), Vector3(0.0, 0.02, 0.0), housing_mat)
+	troffer_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Twin cylindrical fluorescent light tubes powered by custom fluorescent_light.gdshader!
+	var tube_col: Color = Color(1.0, 0.22, 0.18) if is_exit else biome["light_color"]
+	var tube_mat: Material
+	var fluor_shader := load("res://assets/shaders/fluorescent_light.gdshader") as Shader
+	if fluor_shader:
+		var sm := ShaderMaterial.new()
+		sm.shader = fluor_shader
+		sm.set_shader_parameter("tube_color", tube_col)
+		sm.set_shader_parameter("emission_energy", 1.5 if is_exit else 2.8)
+		sm.set_shader_parameter("flicker_strength", 0.0)
+		sm.set_shader_parameter("phase_offset", randf_range(0.0, TAU))
+		tube_mat = sm
+	else:
+		var std := StandardMaterial3D.new()
+		std.albedo_color = Color(0.96, 0.97, 1.0)
+		std.emission_enabled = true
+		std.emission = tube_col
+		std.emission_energy_multiplier = 2.6 if not is_exit else 1.4
+		tube_mat = std
 
 	for tz in [-0.15, 0.15]:
 		var tube_mi := _add_cyl(fixture, 0.042, 0.042, 2.86, Vector3(0.0, -0.06, tz), tube_mat, Vector3(0.0, 0.0, PI * 0.5), 12)
 		tube_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Cross louver grilles
 	for lx in [-1.0, 0.0, 1.0]:
 		var louver := _add_mesh_box(fixture, Vector3(0.04, 0.09, 0.62), Vector3(lx, -0.05, 0.0), housing_mat)
 		louver.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	var light := OmniLight3D.new()
-	light.position = Vector3(0.0, -0.38, 0.0)
+	# Downward-facing wide SpotLight3D: 6x faster shadow maps than OmniLight cubemaps
+	# while casting natural crisp overhead shadows from furniture, Staff, and the player onto the floor!
+	var light := SpotLight3D.new()
+	light.position = Vector3(0.0, -0.22, 0.0)
+	light.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	light.light_color = Color(1.0, 0.42, 0.36) if is_exit else biome["light_color"]
-	light.light_energy = float(biome.get("light_energy", 1.3)) * (0.65 if is_exit else 1.0)
-	light.omni_range = 15.5
-	light.omni_attenuation = 1.45
-	light.shadow_enabled = false
+	light.light_energy = float(biome.get("light_energy", 1.3)) * (1.45 if is_exit else 2.35)
+	light.spot_range = 16.0
+	light.spot_attenuation = 1.25
+	light.spot_angle = 74.0
+	light.spot_angle_attenuation = 0.55
+	light.shadow_enabled = true
+	light.shadow_bias = 0.045
+	light.shadow_normal_bias = 1.4
+	light.shadow_blur = 1.75
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 28.0
+	light.distance_fade_length = 12.0
 	fixture.add_child(light)
 
 	if day_night and day_night.has_method("register_ceiling_light"):
-		day_night.call("register_ceiling_light", light, tube_mat, light.light_energy, is_exit)
+		day_night.call("register_ceiling_light", light, tube_mat, light.light_energy, is_exit, tube_col)
 
 
 static func _build_aisle_sign(parent: Node3D, biome: Dictionary, aisle_label: String, ch: float) -> void:
@@ -593,10 +618,23 @@ static func _populate_prop_mesh(vis: Node3D, pid: String, kind: String, sz: Vect
 					_add_cyl(vis, 0.010, 0.010, 0.34, Vector3(lx, sz.y - 0.26, 0.12), dark_metal, Vector3.ZERO, 8)
 					_add_cyl(vis, 0.06, 0.16, 0.18, Vector3(lx, sz.y - 0.48, 0.12), shade_w, Vector3.ZERO, 16)
 					_add_sphere(vis, 0.065, 0.13, Vector3(lx, sz.y - 0.56, 0.12), warm_bulb)
-				# 2 shaded table lamps on counter deck
+				# 2 shaded table lamps on counter deck + warm local display lamp glow
 				for lx in [-0.30, 0.30]:
 					_add_cyl(vis, 0.04, 0.07, 0.22, Vector3(lx, 0.95, 0.12), steel_mat, Vector3.ZERO, 12)
 					_add_cyl(vis, 0.11, 0.15, 0.20, Vector3(lx, 1.15, 0.12), shade_w, Vector3.ZERO, 16)
+				var kiosk_lamp := SpotLight3D.new()
+				kiosk_lamp.position = Vector3(0.0, sz.y - 0.52, 0.20)
+				kiosk_lamp.rotation_degrees = Vector3(-72.0, 0.0, 0.0)
+				kiosk_lamp.light_color = Color(1.0, 0.88, 0.58)
+				kiosk_lamp.light_energy = 1.8
+				kiosk_lamp.spot_range = 6.5
+				kiosk_lamp.spot_angle = 65.0
+				kiosk_lamp.shadow_enabled = true
+				kiosk_lamp.shadow_blur = 1.6
+				kiosk_lamp.distance_fade_enabled = true
+				kiosk_lamp.distance_fade_begin = 14.0
+				kiosk_lamp.distance_fade_length = 6.0
+				vis.add_child(kiosk_lamp)
 
 		"locker":
 			# Louvered industrial Employee Locker / Red-Cross Medical Cabinet / Warehouse Tool Chest!

@@ -8,12 +8,45 @@ static var _tex_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
 
 
-static func get_floor_material(style: String, tint: Color) -> StandardMaterial3D:
-	var key := "floor_pbr_%s_%s" % [style, tint.to_html()]
+static func get_floor_material(style: String, tint: Color) -> Material:
+	var key := "floor_shader_%s_%s" % [style, tint.to_html()]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
 
 	var pack := _get_pbr_pack("floor_" + style)
+	var floor_shader := load("res://assets/shaders/store_floor_sheen.gdshader") as Shader
+	if floor_shader:
+		var smat := ShaderMaterial.new()
+		smat.shader = floor_shader
+		smat.set_shader_parameter("albedo_tint", tint)
+		smat.set_shader_parameter("albedo_tex", pack["albedo"])
+		smat.set_shader_parameter("normal_tex", pack["normal"])
+		smat.set_shader_parameter("roughness_tex", pack["roughness"])
+		smat.set_shader_parameter("uv_scale", 0.30 if style == "laminate_warm" else 0.26)
+		match style:
+			"concrete_industrial", "concrete_clean":
+				smat.set_shader_parameter("base_roughness", 0.62)
+				smat.set_shader_parameter("normal_strength", 0.78)
+				smat.set_shader_parameter("sheen_strength", 0.42)
+			"tile_light", "tile_bistro":
+				smat.set_shader_parameter("base_roughness", 0.32)
+				smat.set_shader_parameter("normal_strength", 0.90)
+				smat.set_shader_parameter("sheen_strength", 0.65)
+			"carpet_soft":
+				smat.set_shader_parameter("base_roughness", 0.94)
+				smat.set_shader_parameter("normal_strength", 1.25)
+				smat.set_shader_parameter("sheen_strength", 0.05)
+			"asphalt":
+				smat.set_shader_parameter("base_roughness", 0.86)
+				smat.set_shader_parameter("normal_strength", 1.30)
+				smat.set_shader_parameter("sheen_strength", 0.14)
+			_:
+				smat.set_shader_parameter("base_roughness", 0.42)
+				smat.set_shader_parameter("normal_strength", 0.85)
+				smat.set_shader_parameter("sheen_strength", 0.50)
+		_mat_cache[key] = smat
+		return smat
+
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
 	mat.albedo_texture = pack["albedo"]
@@ -22,25 +55,7 @@ static func get_floor_material(style: String, tint: Color) -> StandardMaterial3D
 	mat.roughness_texture = pack["roughness"]
 	mat.uv1_scale = Vector3(2.4, 2.4, 2.4)
 	mat.uv1_triplanar = true
-	match style:
-		"concrete_industrial", "concrete_clean":
-			mat.roughness = 0.72
-			mat.normal_scale = 0.75
-		"tile_light", "tile_bistro":
-			mat.roughness = 0.34
-			mat.metallic_specular = 0.62
-			mat.normal_scale = 0.90
-		"carpet_soft":
-			mat.roughness = 0.96
-			mat.normal_scale = 1.25
-		"asphalt":
-			mat.roughness = 0.90
-			mat.normal_scale = 1.35
-		_: # laminate_warm
-			mat.roughness = 0.44
-			mat.metallic_specular = 0.56
-			mat.normal_scale = 0.85
-
+	mat.roughness = 0.52
 	_mat_cache[key] = mat
 	return mat
 
