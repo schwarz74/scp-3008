@@ -73,10 +73,13 @@ static func build_cell_node(cell_data: Dictionary, world_pos: Vector3, world_ref
 				_build_locked_staff_door(root, d, cs, door_uid, world_ref)
 		else:
 			# Open partition with display header arch when changing biomes
-			var nb_coord := coord + WorldGenerator.DIR_OFFSETS[d]
-			var nb_cell: Dictionary = world_ref.world_gen.get_cell(nb_coord)
-			if not nb_cell.is_empty() and str(nb_cell["biome"]) != str(cell_data["biome"]):
-				_build_wall_segment(root, d, cs, ch, wall_mat, true)
+			# (skip north edge of spawn_cell while the parking lot intro lobby connects directly)
+			var is_intro_lobby_seam := bool(cell_data.get("is_spawn", false)) and d == WorldGenerator.DIR_N and world_ref.has_method("is_intro_active") and bool(world_ref.call("is_intro_active"))
+			if not is_intro_lobby_seam:
+				var nb_coord := coord + WorldGenerator.DIR_OFFSETS[d]
+				var nb_cell: Dictionary = world_ref.world_gen.get_cell(nb_coord)
+				if not nb_cell.is_empty() and str(nb_cell["biome"]) != str(cell_data["biome"]):
+					_build_wall_segment(root, d, cs, ch, wall_mat, true)
 
 	# 7. Populate Furniture & Loot Props (respecting saved harvested deltas!)
 	var harvested_deltas: Dictionary = world_deltas.get("harvested_props", {})
