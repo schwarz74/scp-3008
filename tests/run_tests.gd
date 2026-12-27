@@ -148,6 +148,16 @@ func _test_procedural_audio_and_music() -> void:
 	AudioManager.play_sfx("staff_voice")
 	_assert(true, "Procedural SFX synth playback succeeded")
 
+	var all_voices_ok := true
+	for voice_id in AudioManager.VOICE_FILES.keys():
+		var st := AudioManager.get_voice_stream(str(voice_id))
+		if st == null:
+			all_voices_ok = false
+			printerr("Missing or unreadable voice clip: ", voice_id)
+	_assert(all_voices_ok and AudioManager.VOICE_FILES.size() >= 12, "All %d Edge TTS narration/PA/Staff voice clips loaded" % AudioManager.VOICE_FILES.size())
+	AudioManager.play_voice("intro_parking", -6.0, false, 0.0)
+	AudioManager.play_voice("pa_welcome", -6.0, true, 0.0)
+
 
 func _test_full_gameplay_lifecycle() -> void:
 	print("-- 5. Full Gameplay Scene, Intro, Harvesting, Crafting, Fortifications, Exit Holdout & Save/Load --")

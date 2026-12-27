@@ -305,8 +305,9 @@ func _perform_player_attack(player: Node3D, dmg_mult: float) -> void:
 
 func _utter_chant() -> void:
 	_chant_cooldown = randf_range(6.5, 11.5)
-	AudioManager.play_sfx_3d("staff_voice", global_position + Vector3(0.0, 2.0, 0.0), 1.5, randf_range(0.84, 1.08))
-	var line: String = CHANT_LINES[randi() % CHANT_LINES.size()]
+	var idx := randi() % CHANT_LINES.size()
+	AudioManager.play_voice_3d("staff_chant_%d" % idx, global_position + Vector3(0.0, 2.0, 0.0), 3.0, randf_range(0.95, 1.04))
+	var line: String = CHANT_LINES[idx]
 	GameEvents.subtitle_requested.emit("SCP-3008-2 Staff", "\"%s\"" % line, 4.2)
 
 

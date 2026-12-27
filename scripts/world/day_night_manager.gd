@@ -74,6 +74,7 @@ func _process(delta: float) -> void:
 			"Attention shoppers: the store will be closing shortly. Please prepare to exit.",
 			6.0
 		)
+		AudioManager.play_voice("pa_closing_soon", 2.0, true, 0.95)
 		GameEvents.notification_requested.emit("Store lights flickering — Night falls soon!", "warning")
 
 	# Flickering ceiling lights right before closing
@@ -94,6 +95,7 @@ func _process(delta: float) -> void:
 			"The store is now closed, please exit the building.",
 			6.5
 		)
+		AudioManager.play_voice("staff_lights_out", 2.5, true, 0.55)
 		GameEvents.notification_requested.emit("LIGHTS OUT — Staff are now HOSTILE!", "warning")
 
 	elif cycle_time >= 1.0:

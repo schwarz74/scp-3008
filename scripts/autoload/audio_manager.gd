@@ -7,12 +7,30 @@ extends Node
 const CROSSFADE_DURATION := 1.8
 const SFX_POOL_SIZE := 14
 
+const VOICE_FILES: Dictionary = {
+	"intro_parking": "res://assets/audio/voice/intro_parking.mp3",
+	"pa_welcome": "res://assets/audio/voice/pa_welcome.mp3",
+	"intro_trapped": "res://assets/audio/voice/intro_trapped.mp3",
+	"pa_closing_soon": "res://assets/audio/voice/pa_closing_soon.mp3",
+	"staff_lights_out": "res://assets/audio/voice/staff_lights_out.mp3",
+	"staff_chant_0": "res://assets/audio/voice/staff_chant_0.mp3",
+	"staff_chant_1": "res://assets/audio/voice/staff_chant_1.mp3",
+	"staff_chant_2": "res://assets/audio/voice/staff_chant_2.mp3",
+	"staff_chant_3": "res://assets/audio/voice/staff_chant_3.mp3",
+	"exit_discovered": "res://assets/audio/voice/exit_discovered.mp3",
+	"pa_breach_alarm": "res://assets/audio/voice/pa_breach_alarm.mp3",
+	"exit_opened": "res://assets/audio/voice/exit_opened.mp3",
+}
+
 var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
+var _voice_player: AudioStreamPlayer
+var _pa_voice_player: AudioStreamPlayer
 var _active_music_is_a: bool = true
 var _current_music_scene: String = ""
 var _music_cache: Dictionary = {}
 var _sfx_cache: Dictionary = {}
+var _voice_cache: Dictionary = {}
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_pool_idx: int = 0
 var _crossfade_tween: Tween = null
@@ -45,6 +63,23 @@ func _ensure_buses() -> void:
 		AudioServer.add_bus(idx)
 		AudioServer.set_bus_name(idx, "FX")
 		AudioServer.set_bus_send(idx, "Master")
+	if AudioServer.get_bus_index("PA_Voice") == -1:
+		var idx := AudioServer.bus_count
+		AudioServer.add_bus(idx)
+		AudioServer.set_bus_name(idx, "PA_Voice")
+		AudioServer.set_bus_send(idx, "FX")
+		var hp := AudioEffectHighPassFilter.new()
+		hp.cutoff_hz = 280.0
+		AudioServer.add_bus_effect(idx, hp)
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = 3800.0
+		AudioServer.add_bus_effect(idx, lp)
+		var rev := AudioEffectReverb.new()
+		rev.room_size = 0.42
+		rev.damping = 0.55
+		rev.wet = 0.18
+		rev.dry = 0.90
+		AudioServer.add_bus_effect(idx, rev)
 
 
 func _setup_players() -> void:
@@ -57,6 +92,14 @@ func _setup_players() -> void:
 	_music_b.bus = "Music"
 	_music_b.volume_db = -80.0
 	add_child(_music_b)
+
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.bus = "FX"
+	add_child(_voice_player)
+
+	_pa_voice_player = AudioStreamPlayer.new()
+	_pa_voice_player.bus = "PA_Voice"
+	add_child(_pa_voice_player)
 
 	for i in range(SFX_POOL_SIZE):
 		var p := AudioStreamPlayer.new()
@@ -207,6 +250,68 @@ func play_sfx_3d(sfx_name: String, world_pos: Vector3, volume_db: float = 0.0, p
 	player.global_position = world_pos
 	player.finished.connect(player.queue_free)
 	player.play()
+
+
+func play_voice(voice_id: String, volume_db: float = 0.0, use_pa_effect: bool = false, delay_sec: float = 0.0) -> void:
+	var stream := get_voice_stream(voice_id)
+	if stream == null:
+		return
+	if delay_sec > 0.0 and DisplayServer.get_name() != "headless":
+		var timer := get_tree().create_timer(delay_sec, false)
+		timer.timeout.connect(func() -> void:
+			_start_voice_stream(stream, volume_db, use_pa_effect)
+		)
+	else:
+		_start_voice_stream(stream, volume_db, use_pa_effect)
+
+
+func _start_voice_stream(stream: AudioStream, volume_db: float, use_pa_effect: bool) -> void:
+	var target := _pa_voice_player if use_pa_effect else _voice_player
+	if target == null:
+		return
+	target.stream = stream
+	target.volume_db = volume_db
+	target.play()
+
+
+func play_voice_3d(voice_id: String, world_pos: Vector3, volume_db: float = 2.5, pitch_scale: float = 1.0, max_distance: float = 34.0) -> void:
+	var stream := get_voice_stream(voice_id)
+	if stream == null:
+		play_sfx_3d("staff_voice", world_pos, volume_db, pitch_scale, max_distance)
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	var root := get_tree().current_scene
+	if root == null:
+		_start_voice_stream(stream, volume_db, false)
+		return
+	var player := AudioStreamPlayer3D.new()
+	player.bus = "FX"
+	player.stream = stream
+	player.volume_db = volume_db
+	player.pitch_scale = clampf(pitch_scale, 0.65, 1.35)
+	player.max_distance = max_distance
+	player.unit_size = 6.0
+	root.add_child(player)
+	player.global_position = world_pos
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
+func get_voice_stream(voice_id: String) -> AudioStream:
+	if _voice_cache.has(voice_id):
+		return _voice_cache[voice_id]
+	var path := str(VOICE_FILES.get(voice_id, ""))
+	if path.is_empty():
+		return null
+	var stream: AudioStream = null
+	if ResourceLoader.exists(path):
+		stream = ResourceLoader.load(path) as AudioStream
+	if stream == null and FileAccess.file_exists(path):
+		stream = AudioStreamMP3.load_from_file(path)
+	if stream != null:
+		_voice_cache[voice_id] = stream
+	return stream
 
 
 func _get_sfx_stream(sfx_name: String) -> AudioStreamWAV:

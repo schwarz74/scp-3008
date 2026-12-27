@@ -67,6 +67,7 @@ func _process(delta: float) -> void:
 			discovered = true
 			GameEvents.notification_requested.emit("FOUND THE SEALED FIRE EXIT! Check required breach tools.", "success")
 			GameEvents.subtitle_requested.emit("You", "A real fire exit! Rusted shut and magnetically sealed... I'll need heavy cutting tools and barricades.", 7.0)
+			AudioManager.play_voice("exit_discovered", 1.5, false, 0.1)
 
 	# Check escape victory walk-through once doors are open!
 	if breach_completed and world_ref.player and is_instance_valid(world_ref.player):
@@ -202,6 +203,7 @@ func try_interact(_player: Node, inventory: Node) -> void:
 		"WARNING — UNAUTHORIZED LOADING BAY BREACH. THE STORE IS NOW CLOSED. ALL STAFF RESPOND.",
 		8.0
 	)
+	AudioManager.play_voice("pa_breach_alarm", 2.5, true, 0.65)
 	GameEvents.notification_requested.emit("BREACH STARTED! Hold out for %.0f seconds until the lock breaks!" % total_holdout_duration, "warning")
 
 	if world_ref and world_ref.has_method("start_holdout_event"):
@@ -217,6 +219,7 @@ func _complete_breach() -> void:
 	AudioManager.play_sfx("door_pry", 3.0, 0.7)
 	GameEvents.exit_holdout_completed.emit()
 	GameEvents.subtitle_requested.emit("You", "THE LOCK BROKE! Daylight!! Run through the doorway!", 8.0)
+	AudioManager.play_voice("exit_opened", 2.0, false, 0.2)
 	GameEvents.notification_requested.emit("EXIT BREACHED! Step through the open doors to ESCAPE SCP-3008!", "success")
 	if world_ref and world_ref.has_method("end_holdout_event"):
 		world_ref.call("end_holdout_event")

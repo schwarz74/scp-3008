@@ -35,6 +35,7 @@ func setup_intro(world: Node, player: Node3D) -> void:
 		"Just a quick trip for a bookshelf... Walk across the parking lot into the store entrance.",
 		7.0
 	)
+	AudioManager.play_voice("intro_parking", 1.5, false, 0.35)
 
 
 func _process(delta: float) -> void:
@@ -61,6 +62,7 @@ func _process(delta: float) -> void:
 			5.5
 		)
 		AudioManager.play_sfx("pa_chime", -4.0)
+		AudioManager.play_voice("pa_welcome", 2.0, true, 0.85)
 
 	# Anomaly trigger: once the player steps past the angled entry baffle into the store (z > -1.2)
 	# and is no longer looking straight back out the entrance doors!
@@ -79,6 +81,7 @@ func _trigger_scp3008_anomaly() -> void:
 		"Wait... I just walked through the front doors. Where did the exit and parking lot go?!",
 		7.5
 	)
+	AudioManager.play_voice("intro_trapped", 1.5, false, 0.25)
 	GameEvents.notification_requested.emit("The entrance behind you has vanished. You are trapped inside SCP-3008.", "warning")
 	anomaly_triggered.emit()
 	GameEvents.intro_completed.emit()
